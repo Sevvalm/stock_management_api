@@ -1,5 +1,6 @@
 package com.sevvalmetin.stock_management_api.service.impl;
 
+import com.sevvalmetin.stock_management_api.repository.ProductPriceRepository;
 import com.sevvalmetin.stock_management_api.dto.request.ProductCreateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.ProductUpdateRequest;
 import com.sevvalmetin.stock_management_api.repository.CategoryRepository;
@@ -7,6 +8,7 @@ import com.sevvalmetin.stock_management_api.repository.ProductRepository;
 import com.sevvalmetin.stock_management_api.dto.response.ProductResponse;
 import com.sevvalmetin.stock_management_api.repository.StockRepository;
 import com.sevvalmetin.stock_management_api.service.IProductService;
+import com.sevvalmetin.stock_management_api.entity.ProductPrice;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Category;
@@ -29,6 +31,9 @@ public class ProductService implements IProductService {
 
     @Autowired
     private StockRepository stockRepository;
+
+    @Autowired
+    private ProductPriceRepository productPriceRepository;
 
     @Override
     @Transactional
@@ -152,8 +157,24 @@ public class ProductService implements IProductService {
             }
             Product product = productOptional.get();
 
-            product.setDeletedDatetime(LocalDateTime.now());
+            LocalDateTime deletionTime = LocalDateTime.now();
+
+            product.setDeletedDatetime(deletionTime);
             productRepository.save(product);
+
+            Optional<Stock> stockOptional = stockRepository.findByProductId(product.getId());
+            if (stockOptional.isPresent() == true) {
+                Stock stock = stockOptional.get();
+                stock.setDeletedDatetime(deletionTime);
+                stockRepository.save(stock);
+            }
+
+            List<ProductPrice> productPrices = productPriceRepository.findByProductIdAndDeletedDatetimeIsNull(product.getId());
+            for (ProductPrice price : productPrices) {
+                price.setDeletedDatetime(deletionTime);
+                price.setIsActive(false);
+                productPriceRepository.save(price);
+            }
 
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
