@@ -7,6 +7,7 @@ import com.sevvalmetin.stock_management_api.repository.ProductPriceRepository;
 import com.sevvalmetin.stock_management_api.repository.ProductRepository;
 import com.sevvalmetin.stock_management_api.service.IProductPriceService;
 import com.sevvalmetin.stock_management_api.entity.ProductPrice;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Product;
 import org.springframework.stereotype.Service;
@@ -25,9 +26,10 @@ public class ProductPriceService implements IProductPriceService {
     private ProductRepository productRepository;
 
     @Override
+    @Transactional
     public ProductPriceResponse createPrice(ProductPriceCreateRequest request) {
         try {
-            Optional<Product> productOptional = productRepository.findById(request.getProductId());
+            Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(request.getProductId());
             if (productOptional.isPresent() == false) {
                 throw new Exception("Product not found with id: " + request.getProductId());
             }
@@ -135,6 +137,7 @@ public class ProductPriceService implements IProductPriceService {
     }
 
     @Override
+    @Transactional
     public void deletePrice(Long id) {
         try {
             Optional<ProductPrice> priceOptional = productPriceRepository.findById(id);

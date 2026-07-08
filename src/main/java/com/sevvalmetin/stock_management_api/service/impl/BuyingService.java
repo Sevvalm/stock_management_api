@@ -9,6 +9,7 @@ import com.sevvalmetin.stock_management_api.dto.response.BuyingResponse;
 import com.sevvalmetin.stock_management_api.repository.BuyingRepository;
 import com.sevvalmetin.stock_management_api.repository.StockRepository;
 import com.sevvalmetin.stock_management_api.service.IBuyingService;
+import org.springframework.transaction.annotation.Transactional;
 import com.sevvalmetin.stock_management_api.entity.BuyingDetail;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Product;
@@ -37,6 +38,7 @@ public class BuyingService implements IBuyingService {
     private StockRepository stockRepository;
 
     @Override
+    @Transactional
     public BuyingResponse createBuying(BuyingCreateRequest request) {
         try {
             BigDecimal calculatedTotalAmount = BigDecimal.ZERO;
@@ -53,7 +55,7 @@ public class BuyingService implements IBuyingService {
             List<BuyingDetailResponse> savedDetailsResponse = new ArrayList<>();
 
             for (BuyingDetailRequest detailReq : request.getDetails()) {
-                Optional<Product> productOptional = productRepository.findById(detailReq.getProductId());
+                Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(detailReq.getProductId());
                 if (productOptional.isPresent() == false) {
                     throw new Exception("Product not found with id: " + detailReq.getProductId());
                 }
@@ -167,6 +169,7 @@ public class BuyingService implements IBuyingService {
     }
 
     @Override
+    @Transactional
     public void deleteBuying(Long id) {
         try {
             Optional<Buying> buyingOptional = buyingRepository.findById(id);

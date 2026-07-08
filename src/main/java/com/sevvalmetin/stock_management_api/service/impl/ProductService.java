@@ -7,6 +7,7 @@ import com.sevvalmetin.stock_management_api.repository.ProductRepository;
 import com.sevvalmetin.stock_management_api.dto.response.ProductResponse;
 import com.sevvalmetin.stock_management_api.repository.StockRepository;
 import com.sevvalmetin.stock_management_api.service.IProductService;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Category;
 import com.sevvalmetin.stock_management_api.entity.Product;
@@ -30,6 +31,7 @@ public class ProductService implements IProductService {
     private StockRepository stockRepository;
 
     @Override
+    @Transactional
     public ProductResponse createProduct(ProductCreateRequest request) {
         try {
             Optional<Category> categoryOptional = categoryRepository.findByIdAndDeletedDatetimeIsNull(request.getCategoryId());
@@ -63,6 +65,7 @@ public class ProductService implements IProductService {
     }
 
     @Override
+    @Transactional
     public ProductResponse updateProduct(Long id, ProductUpdateRequest request) {
         try {
             Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(id);
@@ -140,6 +143,7 @@ public class ProductService implements IProductService {
     }
 
     @Override
+    @Transactional
     public void deleteProduct(Long id) {
         try {
             Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(id);
