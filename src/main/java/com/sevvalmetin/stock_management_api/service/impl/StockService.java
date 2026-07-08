@@ -1,0 +1,131 @@
+package com.sevvalmetin.stock_management_api.service.impl;
+
+import com.sevvalmetin.stock_management_api.dto.request.StockCreateRequest;
+import com.sevvalmetin.stock_management_api.dto.request.StockUpdateRequest;
+import com.sevvalmetin.stock_management_api.repository.ProductRepository;
+import com.sevvalmetin.stock_management_api.dto.response.StockResponse;
+import com.sevvalmetin.stock_management_api.repository.StockRepository;
+import com.sevvalmetin.stock_management_api.service.IStockService;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.sevvalmetin.stock_management_api.entity.Product;
+import com.sevvalmetin.stock_management_api.entity.Stock;
+import org.springframework.stereotype.Service;
+import java.util.ArrayList;
+import java.util.Optional;
+import java.util.List;
+
+@Service
+public class StockService implements IStockService {
+
+    @Autowired
+    private StockRepository stockRepository;
+
+    @Autowired
+    private ProductRepository productRepository;
+
+    @Override
+    @Transactional
+    public StockResponse createStock(StockCreateRequest request) {
+        try {
+            Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(request.getProductId());
+            if (productOptional.isPresent() == false) {
+                throw new Exception("Product not found with id: " + request.getProductId());
+            }
+            Product product = productOptional.get();
+
+            Optional<Stock> existingStock = stockRepository.findByProductId(request.getProductId());
+            if (existingStock.isPresent() == true) {
+                throw new Exception("Stock record already exists for product id: " + request.getProductId());
+            }
+
+            Stock stock = new Stock();
+            stock.setProduct(product);
+            stock.setQuantity(request.getQuantity());
+
+            Stock savedStock = stockRepository.save(stock);
+
+            StockResponse response = new StockResponse();
+            response.setId(savedStock.getId());
+            response.setProductId(savedStock.getProduct().getId());
+            response.setProductName(savedStock.getProduct().getProductName());
+            response.setQuantity(savedStock.getQuantity());
+
+            return response;
+
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional
+    public StockResponse updateStock(Long id, StockUpdateRequest request) {
+        try {
+            Optional<Stock> stockOptional = stockRepository.findById(id);
+            if (stockOptional.isPresent() == false) {
+                throw new Exception("Stock record not found with id: " + id);
+            }
+            Stock stock = stockOptional.get();
+
+            stock.setQuantity(request.getQuantity());
+
+            Stock updatedStock = stockRepository.save(stock);
+
+            StockResponse response = new StockResponse();
+            response.setId(updatedStock.getId());
+            response.setProductId(updatedStock.getProduct().getId());
+            response.setProductName(updatedStock.getProduct().getProductName());
+            response.setQuantity(updatedStock.getQuantity());
+
+            return response;
+
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    public StockResponse getStockByProductId(Long productId) {
+        try {
+            Optional<Stock> stockOptional = stockRepository.findByProductId(productId);
+            if (stockOptional.isPresent() == false) {
+                throw new Exception("Stock record not found for product: " + productId);
+            }
+            Stock stock = stockOptional.get();
+
+            StockResponse stockResponse = new StockResponse();
+            stockResponse.setId(stock.getId());
+            stockResponse.setProductId(stock.getProduct().getId());
+            stockResponse.setProductName(stock.getProduct().getProductName());
+            stockResponse.setQuantity(stock.getQuantity());
+
+            return stockResponse;
+
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    public List<StockResponse> getAllStocks() {
+        try {
+            List<Stock> stocks = stockRepository.findByDeletedDatetimeIsNull();
+            List<StockResponse> responseList = new ArrayList<>();
+
+            for (Stock stock : stocks) {
+                StockResponse response = new StockResponse();
+                response.setId(stock.getId());
+                response.setProductId(stock.getProduct().getId());
+                response.setProductName(stock.getProduct().getProductName());
+                response.setQuantity(stock.getQuantity());
+                responseList.add(response);
+            }
+
+            return responseList;
+
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+}
