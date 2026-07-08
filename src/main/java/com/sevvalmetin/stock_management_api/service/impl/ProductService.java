@@ -1,0 +1,136 @@
+package com.sevvalmetin.stock_management_api.service.impl;
+
+import com.sevvalmetin.stock_management_api.dto.request.ProductCreateRequest;
+import com.sevvalmetin.stock_management_api.dto.request.ProductUpdateRequest;
+import com.sevvalmetin.stock_management_api.repository.CategoryRepository;
+import com.sevvalmetin.stock_management_api.repository.ProductRepository;
+import com.sevvalmetin.stock_management_api.dto.response.ProductResponse;
+import com.sevvalmetin.stock_management_api.repository.StockRepository;
+import com.sevvalmetin.stock_management_api.service.IProductService;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.sevvalmetin.stock_management_api.entity.Category;
+import com.sevvalmetin.stock_management_api.entity.Product;
+import com.sevvalmetin.stock_management_api.entity.Stock;
+import org.springframework.stereotype.Service;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Optional;
+import java.util.List;
+
+@Service
+public class ProductService implements IProductService {
+
+    @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
+    private CategoryRepository categoryRepository;
+
+    @Autowired
+    private StockRepository stockRepository;
+
+    @Override
+    public ProductResponse createProduct(ProductCreateRequest request) {
+        try {
+            Optional<Category> categoryOptional = categoryRepository.findById(request.getCategoryId());
+            if (categoryOptional.isPresent() == false) {
+                throw new Exception("Category not found with id: " + request.getCategoryId());
+            }
+            Category category = categoryOptional.get();
+
+            Product product = new Product();
+            product.setProductName(request.getProductName());
+            product.setCategory(category);
+
+            Product savedProduct = productRepository.save(product);
+
+            Stock stock = new Stock();
+            stock.setProduct(savedProduct);
+            stock.setQuantity(0);
+            stockRepository.save(stock);
+
+            ProductResponse response = new ProductResponse();
+            response.setId(savedProduct.getId());
+            response.setProductName(savedProduct.getProductName());
+            response.setCategoryId(savedProduct.getCategory().getId());
+            response.setCategoryName(savedProduct.getCategory().getCategoryName());
+
+            return response;
+
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    public ProductResponse updateProduct(Long id, ProductUpdateRequest request) {
+        try {
+            Optional<Product> productOptional = productRepository.findById(id);
+            if (productOptional.isPresent() == false) {
+                throw new Exception("Product not found with id: " + id);
+            }
+            Product product = productOptional.get();
+
+            Optional<Category> categoryOptional = categoryRepository.findById(request.getCategoryId());
+            if (categoryOptional.isPresent() == false) {
+                throw new Exception("Category not found with id: " + request.getCategoryId());
+            }
+            Category category = categoryOptional.get();
+
+            product.setProductName(request.getProductName());
+            product.setCategory(category);
+
+            Product updatedProduct = productRepository.save(product);
+
+            ProductResponse response = new ProductResponse();
+            response.setId(updatedProduct.getId());
+            response.setProductName(updatedProduct.getProductName());
+            response.setCategoryId(updatedProduct.getCategory().getId());
+            response.setCategoryName(updatedProduct.getCategory().getCategoryName());
+
+            return response;
+
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    public List<ProductResponse> getAllProducts() {
+        try {
+            List<Product> products = productRepository.findByDeletedDatetimeIsNull();
+            List<ProductResponse> responseList = new ArrayList<>();
+
+            for (Product product : products) {
+                ProductResponse response = new ProductResponse();
+                response.setId(product.getId());
+                response.setProductName(product.getProductName());
+                response.setCategoryId(product.getCategory().getId());
+                response.setCategoryName(product.getCategory().getCategoryName());
+                responseList.add(response);
+            }
+
+            return responseList;
+
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    public void deleteProduct(Long id) {
+        try {
+            Optional<Product> productOptional = productRepository.findById(id);
+            if (productOptional.isPresent() == false) {
+                throw new Exception("Product not found with id: " + id);
+            }
+            Product product = productOptional.get();
+
+            product.setDeletedDatetime(LocalDateTime.now());
+            productRepository.save(product);
+
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+}

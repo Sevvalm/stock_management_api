@@ -7,8 +7,12 @@ import com.sevvalmetin.stock_management_api.dto.response.LoginResponse;
 import com.sevvalmetin.stock_management_api.dto.response.UserResponse;
 
 public interface IUserService {
+
     UserResponse registerUser(UserRegisterRequest request);
+
     UserResponse updateUser(Long id, UserUpdateRequest request);
+
     LoginResponse loginUser(UserLoginRequest request);
+
     void deleteUser(Long userId);
 }
