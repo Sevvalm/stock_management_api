@@ -11,6 +11,9 @@ public class OrderResponse {
     private Long id;
     private Long userId;
     private String userEmail;
+    private Long addressId;
+    private String addressTitle;
+    private String addressLine;
     private LocalDateTime orderDate;
     private BigDecimal totalAmount;
     private OrderStatus status;

@@ -27,6 +27,10 @@ public class Order extends BaseEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    @ManyToOne
+    @JoinColumn(name = "address_id", nullable = false)
+    private Address address;
+
     @Column(name = "order_date", nullable = false)
     private LocalDateTime orderDate;
 

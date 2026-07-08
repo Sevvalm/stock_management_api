@@ -6,5 +6,6 @@ import lombok.Data;
 @Data
 public class OrderCreateRequest {
     private Long userId;
+    private Long addressId;
     private List<OrderDetailRequest> details;
 }

@@ -5,6 +5,7 @@ import com.sevvalmetin.stock_management_api.repository.OrderDetailRepository;
 import com.sevvalmetin.stock_management_api.dto.response.OrderDetailResponse;
 import com.sevvalmetin.stock_management_api.dto.request.OrderDetailRequest;
 import com.sevvalmetin.stock_management_api.dto.request.OrderCreateRequest;
+import com.sevvalmetin.stock_management_api.repository.AddressRepository;
 import com.sevvalmetin.stock_management_api.repository.ProductRepository;
 import com.sevvalmetin.stock_management_api.repository.StockRepository;
 import com.sevvalmetin.stock_management_api.repository.OrderRepository;
@@ -13,8 +14,10 @@ import com.sevvalmetin.stock_management_api.repository.UserRepository;
 import com.sevvalmetin.stock_management_api.entity.enums.OrderStatus;
 import com.sevvalmetin.stock_management_api.service.IOrderService;
 import com.sevvalmetin.stock_management_api.entity.ProductPrice;
+import org.springframework.transaction.annotation.Transactional;
 import com.sevvalmetin.stock_management_api.entity.OrderDetail;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.sevvalmetin.stock_management_api.entity.Address;
 import com.sevvalmetin.stock_management_api.entity.Product;
 import com.sevvalmetin.stock_management_api.entity.Stock;
 import com.sevvalmetin.stock_management_api.entity.Order;
@@ -39,6 +42,9 @@ public class OrderService implements IOrderService {
     private UserRepository userRepository;
 
     @Autowired
+    private AddressRepository addressRepository;
+
+    @Autowired
     private ProductRepository productRepository;
 
     @Autowired
@@ -48,13 +54,24 @@ public class OrderService implements IOrderService {
     private StockRepository stockRepository;
 
     @Override
+    @Transactional
     public OrderResponse createOrder(OrderCreateRequest request) {
         try {
-            Optional<User> userOptional = userRepository.findById(request.getUserId());
+            Optional<User> userOptional = userRepository.findByIdAndDeletedDatetimeIsNull(request.getUserId());
             if (userOptional.isPresent() == false) {
                 throw new Exception("User not found with id: " + request.getUserId());
             }
             User user = userOptional.get();
+
+            Optional<Address> addressOptional = addressRepository.findByIdAndDeletedDatetimeIsNull(request.getAddressId());
+            if (addressOptional.isPresent() == false) {
+                throw new Exception("Address not found with id: " + request.getAddressId());
+            }
+            Address address = addressOptional.get();
+
+            if (address.getUser().getId().equals(user.getId()) == false) {
+                throw new Exception("Address does not belong to the user");
+            }
 
             BigDecimal calculatedTotalAmount = BigDecimal.ZERO;
 
@@ -81,6 +98,7 @@ public class OrderService implements IOrderService {
 
             Order order = new Order();
             order.setUser(user);
+            order.setAddress(address);
             order.setOrderDate(LocalDateTime.now());
             order.setTotalAmount(calculatedTotalAmount);
             order.setStatus(OrderStatus.PENDING);
@@ -89,7 +107,10 @@ public class OrderService implements IOrderService {
             List<OrderDetailResponse> savedDetailsResponse = new ArrayList<>();
 
             for (OrderDetailRequest detailReq : request.getDetails()) {
-                Optional<Product> productOptional = productRepository.findById(detailReq.getProductId());
+                Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(detailReq.getProductId());
+                if (productOptional.isPresent() == false) {
+                    throw new Exception("Product not found with id: " + detailReq.getProductId());
+                }
                 Product product = productOptional.get();
 
                 Optional<ProductPrice> priceOptional = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(detailReq.getProductId());
@@ -120,6 +141,9 @@ public class OrderService implements IOrderService {
             response.setId(savedOrder.getId());
             response.setUserId(user.getId());
             response.setUserEmail(user.getEmail());
+            response.setAddressId(address.getId());
+            response.setAddressTitle(address.getTitle());
+            response.setAddressLine(address.getAddressLine());
             response.setOrderDate(savedOrder.getOrderDate());
             response.setTotalAmount(savedOrder.getTotalAmount());
             response.setStatus(savedOrder.getStatus());
@@ -133,6 +157,7 @@ public class OrderService implements IOrderService {
     }
 
     @Override
+    @Transactional
     public OrderResponse updateOrderStatus(Long orderId, OrderStatus newStatus) {
         try {
             Optional<Order> orderOptional = orderRepository.findById(orderId);
@@ -173,6 +198,9 @@ public class OrderService implements IOrderService {
             response.setId(updatedOrder.getId());
             response.setUserId(updatedOrder.getUser().getId());
             response.setUserEmail(updatedOrder.getUser().getEmail());
+            response.setAddressId(updatedOrder.getAddress().getId());
+            response.setAddressTitle(updatedOrder.getAddress().getTitle());
+            response.setAddressLine(updatedOrder.getAddress().getAddressLine());
             response.setOrderDate(updatedOrder.getOrderDate());
             response.setTotalAmount(updatedOrder.getTotalAmount());
             response.setStatus(updatedOrder.getStatus());
@@ -211,6 +239,9 @@ public class OrderService implements IOrderService {
             response.setId(order.getId());
             response.setUserId(order.getUser().getId());
             response.setUserEmail(order.getUser().getEmail());
+            response.setAddressId(order.getAddress().getId());
+            response.setAddressTitle(order.getAddress().getTitle());
+            response.setAddressLine(order.getAddress().getAddressLine());
             response.setOrderDate(order.getOrderDate());
             response.setTotalAmount(order.getTotalAmount());
             response.setStatus(order.getStatus());
@@ -247,6 +278,9 @@ public class OrderService implements IOrderService {
                 response.setId(order.getId());
                 response.setUserId(order.getUser().getId());
                 response.setUserEmail(order.getUser().getEmail());
+                response.setAddressId(order.getAddress().getId());
+                response.setAddressTitle(order.getAddress().getTitle());
+                response.setAddressLine(order.getAddress().getAddressLine());
                 response.setOrderDate(order.getOrderDate());
                 response.setTotalAmount(order.getTotalAmount());
                 response.setStatus(order.getStatus());
@@ -262,6 +296,7 @@ public class OrderService implements IOrderService {
     }
 
     @Override
+    @Transactional
     public void deleteOrder(Long id) {
         try {
             Optional<Order> orderOptional = orderRepository.findById(id);
