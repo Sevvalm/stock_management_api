@@ -11,6 +11,8 @@ public interface IProductService {
 
     ProductResponse updateProduct(Long id, ProductUpdateRequest request);
 
+    ProductResponse getProductById(Long id);
+
     List<ProductResponse> getAllProducts();
 
     void deleteProduct(Long id);

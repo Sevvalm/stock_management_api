@@ -32,7 +32,7 @@ public class ProductService implements IProductService {
     @Override
     public ProductResponse createProduct(ProductCreateRequest request) {
         try {
-            Optional<Category> categoryOptional = categoryRepository.findById(request.getCategoryId());
+            Optional<Category> categoryOptional = categoryRepository.findByIdAndDeletedDatetimeIsNull(request.getCategoryId());
             if (categoryOptional.isPresent() == false) {
                 throw new Exception("Category not found with id: " + request.getCategoryId());
             }
@@ -65,13 +65,13 @@ public class ProductService implements IProductService {
     @Override
     public ProductResponse updateProduct(Long id, ProductUpdateRequest request) {
         try {
-            Optional<Product> productOptional = productRepository.findById(id);
+            Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(id);
             if (productOptional.isPresent() == false) {
                 throw new Exception("Product not found with id: " + id);
             }
             Product product = productOptional.get();
 
-            Optional<Category> categoryOptional = categoryRepository.findById(request.getCategoryId());
+            Optional<Category> categoryOptional = categoryRepository.findByIdAndDeletedDatetimeIsNull(request.getCategoryId());
             if (categoryOptional.isPresent() == false) {
                 throw new Exception("Category not found with id: " + request.getCategoryId());
             }
@@ -87,6 +87,28 @@ public class ProductService implements IProductService {
             response.setProductName(updatedProduct.getProductName());
             response.setCategoryId(updatedProduct.getCategory().getId());
             response.setCategoryName(updatedProduct.getCategory().getCategoryName());
+
+            return response;
+
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    public ProductResponse getProductById(Long id) {
+        try {
+            Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(id);
+            if (productOptional.isPresent() == false) {
+                throw new Exception("Product not found with id: " + id);
+            }
+            Product product = productOptional.get();
+
+            ProductResponse response = new ProductResponse();
+            response.setId(product.getId());
+            response.setProductName(product.getProductName());
+            response.setCategoryId(product.getCategory().getId());
+            response.setCategoryName(product.getCategory().getCategoryName());
 
             return response;
 
@@ -120,7 +142,7 @@ public class ProductService implements IProductService {
     @Override
     public void deleteProduct(Long id) {
         try {
-            Optional<Product> productOptional = productRepository.findById(id);
+            Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(id);
             if (productOptional.isPresent() == false) {
                 throw new Exception("Product not found with id: " + id);
             }

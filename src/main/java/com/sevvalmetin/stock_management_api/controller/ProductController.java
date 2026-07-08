@@ -32,6 +32,11 @@ public class ProductController {
         return productService.updateProduct(id, request);
     }
 
+    @GetMapping("/{id}")
+    public ProductResponse getProductById(@PathVariable Long id) {
+        return productService.getProductById(id);
+    }
+
     @GetMapping("/all")
     public List<ProductResponse> getAllProducts() {
         return productService.getAllProducts();
