@@ -1,12 +1,13 @@
 package com.sevvalmetin.stock_management_api.service.impl;
 
+import com.sevvalmetin.stock_management_api.dto.request.UserPasswordUpdateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.UserRegisterRequest;
 import com.sevvalmetin.stock_management_api.dto.request.UserUpdateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.UserLoginRequest;
 import com.sevvalmetin.stock_management_api.dto.response.LoginResponse;
-import com.sevvalmetin.stock_management_api.dto.response.UserResponse;
 import com.sevvalmetin.stock_management_api.repository.RoleRepository;
 import com.sevvalmetin.stock_management_api.repository.UserRepository;
+import com.sevvalmetin.stock_management_api.dto.response.UserResponse;
 import com.sevvalmetin.stock_management_api.entity.enums.RoleType;
 import com.sevvalmetin.stock_management_api.service.IUserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +30,7 @@ public class UserService implements IUserService {
     @Override
     public UserResponse registerUser(UserRegisterRequest request) {
         try {
-            boolean emailCheck = userRepository.existsByEmail(request.getEmail());
+            boolean emailCheck = userRepository.existsByEmailAndDeletedDatetimeIsNull(request.getEmail());
             if (emailCheck == true) {
                 throw new Exception("Email already exists");
             }
@@ -68,12 +69,18 @@ public class UserService implements IUserService {
     @Override
     public UserResponse updateUser(Long id, UserUpdateRequest request) {
         try {
-            // ID bilgisini artık doğrudan parametre olan id'den çekiyoruz:
-            Optional<User> userOptional = userRepository.findById(id);
+            Optional<User> userOptional = userRepository.findByIdAndDeletedDatetimeIsNull(id);
             if (userOptional.isPresent() == false) {
                 throw new Exception("User not found with id: " + id);
             }
             User user = userOptional.get();
+
+            if (user.getEmail().equalsIgnoreCase(request.getEmail()) == false) {
+                boolean emailCheck = userRepository.existsByEmailAndDeletedDatetimeIsNull(request.getEmail());
+                if (emailCheck == true) {
+                    throw new Exception("Email already exists");
+                }
+            }
 
             user.setFirstName(request.getFirstName());
             user.setLastName(request.getLastName());
@@ -96,9 +103,32 @@ public class UserService implements IUserService {
     }
 
     @Override
+    public void updatePassword(Long id, UserPasswordUpdateRequest request) {
+        try {
+            Optional<User> userOptional = userRepository.findByIdAndDeletedDatetimeIsNull(id);
+            if (userOptional.isPresent() == false) {
+                throw new Exception("User not found with id: " + id);
+            }
+            User user = userOptional.get();
+
+            boolean isOldPasswordMatch = BCrypt.checkpw(request.getOldPassword(), user.getPassword());
+            if (isOldPasswordMatch == false) {
+                throw new Exception("Current password does not match");
+            }
+
+            String hashedNewPassword = BCrypt.hashpw(request.getNewPassword(), BCrypt.gensalt());
+            user.setPassword(hashedNewPassword);
+            userRepository.save(user);
+
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
     public LoginResponse loginUser(UserLoginRequest request) {
         try {
-            Optional<User> userOptional = userRepository.findByEmail(request.getEmail());
+            Optional<User> userOptional = userRepository.findByEmailAndDeletedDatetimeIsNull(request.getEmail());
             if (userOptional.isPresent() == false) {
                 throw new Exception("Invalid email or password");
             }
@@ -126,7 +156,7 @@ public class UserService implements IUserService {
     @Override
     public void deleteUser(Long userId) {
         try {
-            Optional<User> userOptional = userRepository.findById(userId);
+            Optional<User> userOptional = userRepository.findByIdAndDeletedDatetimeIsNull(userId);
             if (userOptional.isPresent() == false) {
                 throw new Exception("User not found with id: " + userId);
             }

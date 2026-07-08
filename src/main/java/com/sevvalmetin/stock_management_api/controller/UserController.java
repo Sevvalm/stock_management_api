@@ -1,10 +1,11 @@
 package com.sevvalmetin.stock_management_api.controller;
 
+import com.sevvalmetin.stock_management_api.dto.request.UserPasswordUpdateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.UserRegisterRequest;
 import com.sevvalmetin.stock_management_api.dto.request.UserUpdateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.UserLoginRequest;
-import com.sevvalmetin.stock_management_api.dto.response.UserResponse;
 import com.sevvalmetin.stock_management_api.dto.response.LoginResponse;
+import com.sevvalmetin.stock_management_api.dto.response.UserResponse;
 import com.sevvalmetin.stock_management_api.service.IUserService;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,6 +36,12 @@ public class UserController {
     @PutMapping("/update/{id}")
     public UserResponse updateUser(@PathVariable Long id, @RequestBody UserUpdateRequest request) {
         return userService.updateUser(id, request);
+    }
+
+    @PutMapping("/updatePassword/{id}")
+    public String updatePassword(@PathVariable Long id, @RequestBody UserPasswordUpdateRequest request) {
+        userService.updatePassword(id, request);
+        return "Password updated successfully";
     }
 
     @DeleteMapping("/delete/{userId}")
