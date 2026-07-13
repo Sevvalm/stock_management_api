@@ -128,4 +128,42 @@ public class StockService implements IStockService {
             throw new RuntimeException(e.getMessage());
         }
     }
+
+    @Override
+    @Transactional
+    public void increaseStock(Long productId, Integer quantity) {
+        try {
+            Stock stock = stockRepository.findByProductId(productId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product id: " + productId));
+
+            stock.setQuantity(stock.getQuantity() + quantity);
+            stockRepository.save(stock);
+
+        } catch (BaseException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional
+    public void decreaseStock(Long productId, Integer quantity) {
+        try {
+            Stock stock = stockRepository.findByProductId(productId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product id: " + productId));
+
+            if (stock.getQuantity() < quantity) {
+                throw new BadRequestException("Insufficient stock level for product: " + stock.getProduct().getProductName() + ". Current: " + stock.getQuantity());
+            }
+
+            stock.setQuantity(stock.getQuantity() - quantity);
+            stockRepository.save(stock);
+
+        } catch (BaseException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
 }

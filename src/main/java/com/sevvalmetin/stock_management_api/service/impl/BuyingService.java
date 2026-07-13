@@ -3,20 +3,23 @@ package com.sevvalmetin.stock_management_api.service.impl;
 import com.sevvalmetin.stock_management_api.exception.ResourceNotFoundException;
 import com.sevvalmetin.stock_management_api.repository.BuyingDetailRepository;
 import com.sevvalmetin.stock_management_api.dto.response.BuyingDetailResponse;
-import com.sevvalmetin.stock_management_api.dto.request.BuyingCreateRequest;
+import com.sevvalmetin.stock_management_api.dto.request.ProductCreateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.BuyingDetailRequest;
+import com.sevvalmetin.stock_management_api.dto.request.BuyingCreateRequest;
+import com.sevvalmetin.stock_management_api.exception.BadRequestException;
+import com.sevvalmetin.stock_management_api.dto.response.ProductResponse;
 import com.sevvalmetin.stock_management_api.repository.ProductRepository;
 import com.sevvalmetin.stock_management_api.dto.response.BuyingResponse;
 import com.sevvalmetin.stock_management_api.repository.BuyingRepository;
-import com.sevvalmetin.stock_management_api.repository.StockRepository;
 import com.sevvalmetin.stock_management_api.exception.BaseException;
+import com.sevvalmetin.stock_management_api.service.IProductService;
 import com.sevvalmetin.stock_management_api.service.IBuyingService;
+import com.sevvalmetin.stock_management_api.service.IStockService;
 import com.sevvalmetin.stock_management_api.entity.BuyingDetail;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Product;
 import com.sevvalmetin.stock_management_api.entity.Buying;
-import com.sevvalmetin.stock_management_api.entity.Stock;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
@@ -36,7 +39,10 @@ public class BuyingService implements IBuyingService {
     private ProductRepository productRepository;
 
     @Autowired
-    private StockRepository stockRepository;
+    private IStockService stockService;
+
+    @Autowired
+    private IProductService productService;
 
     @Override
     @Transactional
@@ -56,8 +62,24 @@ public class BuyingService implements IBuyingService {
             List<BuyingDetailResponse> savedDetailsResponse = new ArrayList<>();
 
             for (BuyingDetailRequest detailReq : request.getDetails()) {
-                Product product = productRepository.findByIdAndDeletedDatetimeIsNull(detailReq.getProductId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + detailReq.getProductId()));
+                Product product;
+
+                if (detailReq.getProductId() == null) {
+                    if (detailReq.getProductName() == null || detailReq.getCategoryId() == null) {
+                        throw new BadRequestException("For new products, productName and categoryId are required.");
+                    }
+
+                    ProductCreateRequest productCreateRequest = new ProductCreateRequest();
+                    productCreateRequest.setProductName(detailReq.getProductName());
+                    productCreateRequest.setCategoryId(detailReq.getCategoryId());
+
+                    ProductResponse newProductResponse = productService.createProduct(productCreateRequest);
+
+                    product = productRepository.findByIdAndDeletedDatetimeIsNull(newProductResponse.getId()).get();
+                } else {
+                    product = productRepository.findByIdAndDeletedDatetimeIsNull(detailReq.getProductId())
+                            .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + detailReq.getProductId()));
+                }
 
                 BuyingDetail buyingDetail = new BuyingDetail();
                 buyingDetail.setBuying(savedBuying);
@@ -66,11 +88,7 @@ public class BuyingService implements IBuyingService {
                 buyingDetail.setUnitBuyingPrice(detailReq.getUnitBuyingPrice());
                 BuyingDetail savedDetail = buyingDetailRepository.save(buyingDetail);
 
-                Stock stock = stockRepository.findByProductId(product.getId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product: " + product.getProductName()));
-
-                stock.setQuantity(stock.getQuantity() + detailReq.getQuantity());
-                stockRepository.save(stock);
+                stockService.increaseStock(product.getId(), detailReq.getQuantity());
 
                 BuyingDetailResponse detailRes = new BuyingDetailResponse();
                 detailRes.setId(savedDetail.getId());

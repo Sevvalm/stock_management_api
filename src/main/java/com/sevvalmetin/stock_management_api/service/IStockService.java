@@ -14,4 +14,8 @@ public interface IStockService {
     StockResponse getStockByProductId(Long productId);
 
     List<StockResponse> getAllStocks();
+
+    void increaseStock(Long productId, Integer quantity);
+
+    void decreaseStock(Long productId, Integer quantity);
 }

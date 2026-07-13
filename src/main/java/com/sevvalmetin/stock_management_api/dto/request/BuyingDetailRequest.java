@@ -6,6 +6,8 @@ import lombok.Data;
 @Data
 public class BuyingDetailRequest {
     private Long productId;
+    private String productName;
+    private Long categoryId;
     private Integer quantity;
     private BigDecimal unitBuyingPrice;
 }
