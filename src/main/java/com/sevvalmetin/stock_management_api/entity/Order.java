@@ -1,10 +1,7 @@
 package com.sevvalmetin.stock_management_api.entity;
 
-import com.sevvalmetin.stock_management_api.entity.enums.OrderStatus;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.EnumType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import lombok.AllArgsConstructor;
@@ -37,7 +34,7 @@ public class Order extends BaseEntity {
     @Column(name = "total_amount", nullable = false)
     private BigDecimal totalAmount;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false)
-    private OrderStatus status = OrderStatus.PENDING;
+    @ManyToOne
+    @JoinColumn(name = "status_lookup_id", nullable = false)
+    private SystemLookup status;
 }

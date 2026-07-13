@@ -17,7 +17,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        String roleName = user.getRole().getRoleName().name();
+        String roleName = user.getRole().getRoleName().getLookupKey();
         return Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + roleName));
     }
 

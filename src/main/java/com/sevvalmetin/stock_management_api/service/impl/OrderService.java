@@ -3,6 +3,7 @@ package com.sevvalmetin.stock_management_api.service.impl;
 import com.sevvalmetin.stock_management_api.exception.InsufficientStockException;
 import com.sevvalmetin.stock_management_api.exception.ResourceNotFoundException;
 import com.sevvalmetin.stock_management_api.repository.ProductPriceRepository;
+import com.sevvalmetin.stock_management_api.repository.SystemLookupRepository;
 import com.sevvalmetin.stock_management_api.repository.OrderDetailRepository;
 import com.sevvalmetin.stock_management_api.dto.response.OrderDetailResponse;
 import com.sevvalmetin.stock_management_api.dto.request.OrderDetailRequest;
@@ -14,15 +15,16 @@ import com.sevvalmetin.stock_management_api.repository.StockRepository;
 import com.sevvalmetin.stock_management_api.repository.OrderRepository;
 import com.sevvalmetin.stock_management_api.dto.response.OrderResponse;
 import com.sevvalmetin.stock_management_api.repository.UserRepository;
-import com.sevvalmetin.stock_management_api.entity.enums.OrderStatus;
 import com.sevvalmetin.stock_management_api.exception.BaseException;
 import com.sevvalmetin.stock_management_api.service.IOrderService;
 import org.springframework.transaction.annotation.Transactional;
+import com.sevvalmetin.stock_management_api.entity.SystemLookup;
 import com.sevvalmetin.stock_management_api.entity.ProductPrice;
 import com.sevvalmetin.stock_management_api.entity.OrderDetail;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Address;
 import com.sevvalmetin.stock_management_api.entity.Product;
+import org.springframework.beans.factory.annotation.Value;
 import com.sevvalmetin.stock_management_api.entity.Stock;
 import com.sevvalmetin.stock_management_api.entity.Order;
 import com.sevvalmetin.stock_management_api.entity.User;
@@ -56,6 +58,12 @@ public class OrderService implements IOrderService {
     @Autowired
     private StockRepository stockRepository;
 
+    @Autowired
+    private SystemLookupRepository systemLookupRepository;
+
+    @Value("${app.defaults.order-status-key:PENDING}")
+    private String defaultOrderStatusKey;
+
     @Override
     @Transactional
     public OrderResponse createOrder(OrderCreateRequest request) {
@@ -87,12 +95,16 @@ public class OrderService implements IOrderService {
                 calculatedTotalAmount = calculatedTotalAmount.add(quantityPrice);
             }
 
+            SystemLookup pendingStatus = systemLookupRepository.findByLookupGroupAndLookupKeyAndDeletedDatetimeIsNullAndIsActiveTrue(
+                            "ORDER_STATUS", defaultOrderStatusKey.toUpperCase())
+                    .orElseThrow(() -> new ResourceNotFoundException("Default order status lookup not found: " + defaultOrderStatusKey));
+
             Order order = new Order();
             order.setUser(user);
             order.setAddress(address);
             order.setOrderDate(LocalDateTime.now());
             order.setTotalAmount(calculatedTotalAmount);
-            order.setStatus(OrderStatus.PENDING);
+            order.setStatus(pendingStatus);
             Order savedOrder = orderRepository.save(order);
 
             List<OrderDetailResponse> savedDetailsResponse = new ArrayList<>();
@@ -132,7 +144,8 @@ public class OrderService implements IOrderService {
             response.setAddressLine(address.getAddressLine());
             response.setOrderDate(savedOrder.getOrderDate());
             response.setTotalAmount(savedOrder.getTotalAmount());
-            response.setStatus(savedOrder.getStatus());
+            response.setStatusKey(savedOrder.getStatus().getLookupKey());
+            response.setStatusDisplay(savedOrder.getStatus().getDisplayValue());
             response.setDetails(savedDetailsResponse);
 
             return response;
@@ -146,12 +159,19 @@ public class OrderService implements IOrderService {
 
     @Override
     @Transactional
-    public OrderResponse updateOrderStatus(Long orderId, OrderStatus newStatus) {
+    public OrderResponse updateOrderStatus(Long orderId, String newStatusKey) {
         try {
             Order order = orderRepository.findById(orderId)
                     .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
 
-            if (order.getStatus() != OrderStatus.CANCELLED && newStatus == OrderStatus.CANCELLED) {
+            SystemLookup newStatus = systemLookupRepository.findByLookupGroupAndLookupKeyAndDeletedDatetimeIsNullAndIsActiveTrue(
+                            "ORDER_STATUS", newStatusKey.toUpperCase())
+                    .orElseThrow(() -> new ResourceNotFoundException("Order status lookup not found: " + newStatusKey));
+
+            // Sipariş İptal (CANCELLED) durumuna çekiliyorsa stok iadesi yapılıyor
+            if (!order.getStatus().getLookupKey().equalsIgnoreCase("CANCELLED")
+                    && newStatus.getLookupKey().equalsIgnoreCase("CANCELLED")) {
+
                 List<OrderDetail> details = orderDetailRepository.findByOrderIdAndDeletedDatetimeIsNull(order.getId());
                 for (OrderDetail detail : details) {
                     stockRepository.findByProductId(detail.getProduct().getId()).ifPresent(stock -> {
@@ -186,7 +206,8 @@ public class OrderService implements IOrderService {
             response.setAddressLine(updatedOrder.getAddress().getAddressLine());
             response.setOrderDate(updatedOrder.getOrderDate());
             response.setTotalAmount(updatedOrder.getTotalAmount());
-            response.setStatus(updatedOrder.getStatus());
+            response.setStatusKey(updatedOrder.getStatus().getLookupKey());
+            response.setStatusDisplay(updatedOrder.getStatus().getDisplayValue());
             response.setDetails(detailsResponse);
 
             return response;
@@ -226,7 +247,8 @@ public class OrderService implements IOrderService {
             response.setAddressLine(order.getAddress().getAddressLine());
             response.setOrderDate(order.getOrderDate());
             response.setTotalAmount(order.getTotalAmount());
-            response.setStatus(order.getStatus());
+            response.setStatusKey(order.getStatus().getLookupKey());
+            response.setStatusDisplay(order.getStatus().getDisplayValue());
             response.setDetails(detailsResponse);
 
             return response;
@@ -267,7 +289,8 @@ public class OrderService implements IOrderService {
                 response.setAddressLine(order.getAddress().getAddressLine());
                 response.setOrderDate(order.getOrderDate());
                 response.setTotalAmount(order.getTotalAmount());
-                response.setStatus(order.getStatus());
+                response.setStatusKey(order.getStatus().getLookupKey());
+                response.setStatusDisplay(order.getStatus().getDisplayValue());
                 response.setDetails(detailsResponse);
                 responseList.add(response);
             }

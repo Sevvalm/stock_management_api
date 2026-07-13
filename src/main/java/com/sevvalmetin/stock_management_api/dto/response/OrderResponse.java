@@ -1,6 +1,5 @@
 package com.sevvalmetin.stock_management_api.dto.response;
 
-import com.sevvalmetin.stock_management_api.entity.enums.OrderStatus;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.util.List;
@@ -16,6 +15,7 @@ public class OrderResponse {
     private String addressLine;
     private LocalDateTime orderDate;
     private BigDecimal totalAmount;
-    private OrderStatus status;
+    private String statusKey;
+    private String statusDisplay;
     private List<OrderDetailResponse> details;
 }

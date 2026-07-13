@@ -2,7 +2,6 @@ package com.sevvalmetin.stock_management_api.controller;
 
 import com.sevvalmetin.stock_management_api.dto.request.OrderCreateRequest;
 import com.sevvalmetin.stock_management_api.dto.response.OrderResponse;
-import com.sevvalmetin.stock_management_api.entity.enums.OrderStatus;
 import com.sevvalmetin.stock_management_api.service.IOrderService;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,8 +28,8 @@ public class OrderController {
     }
 
     @PutMapping("/status/{id}")
-    public OrderResponse updateOrderStatus(@PathVariable Long id, @RequestParam OrderStatus status) {
-        return orderService.updateOrderStatus(id, status);
+    public OrderResponse updateOrderStatus(@PathVariable Long id, @RequestParam String statusKey) {
+        return orderService.updateOrderStatus(id, statusKey);
     }
 
     @GetMapping("/{id}")
