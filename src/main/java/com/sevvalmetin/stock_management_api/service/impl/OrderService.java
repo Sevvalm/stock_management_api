@@ -1,10 +1,13 @@
 package com.sevvalmetin.stock_management_api.service.impl;
 
+import com.sevvalmetin.stock_management_api.exception.InsufficientStockException;
+import com.sevvalmetin.stock_management_api.exception.ResourceNotFoundException;
 import com.sevvalmetin.stock_management_api.repository.ProductPriceRepository;
 import com.sevvalmetin.stock_management_api.repository.OrderDetailRepository;
 import com.sevvalmetin.stock_management_api.dto.response.OrderDetailResponse;
 import com.sevvalmetin.stock_management_api.dto.request.OrderDetailRequest;
 import com.sevvalmetin.stock_management_api.dto.request.OrderCreateRequest;
+import com.sevvalmetin.stock_management_api.exception.BadRequestException;
 import com.sevvalmetin.stock_management_api.repository.AddressRepository;
 import com.sevvalmetin.stock_management_api.repository.ProductRepository;
 import com.sevvalmetin.stock_management_api.repository.StockRepository;
@@ -12,9 +15,10 @@ import com.sevvalmetin.stock_management_api.repository.OrderRepository;
 import com.sevvalmetin.stock_management_api.dto.response.OrderResponse;
 import com.sevvalmetin.stock_management_api.repository.UserRepository;
 import com.sevvalmetin.stock_management_api.entity.enums.OrderStatus;
+import com.sevvalmetin.stock_management_api.exception.BaseException;
 import com.sevvalmetin.stock_management_api.service.IOrderService;
-import com.sevvalmetin.stock_management_api.entity.ProductPrice;
 import org.springframework.transaction.annotation.Transactional;
+import com.sevvalmetin.stock_management_api.entity.ProductPrice;
 import com.sevvalmetin.stock_management_api.entity.OrderDetail;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Address;
@@ -26,7 +30,6 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Optional;
 import java.util.List;
 
 @Service
@@ -57,39 +60,27 @@ public class OrderService implements IOrderService {
     @Transactional
     public OrderResponse createOrder(OrderCreateRequest request) {
         try {
-            Optional<User> userOptional = userRepository.findByIdAndDeletedDatetimeIsNull(request.getUserId());
-            if (userOptional.isPresent() == false) {
-                throw new Exception("User not found with id: " + request.getUserId());
-            }
-            User user = userOptional.get();
+            User user = userRepository.findByIdAndDeletedDatetimeIsNull(request.getUserId())
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + request.getUserId()));
 
-            Optional<Address> addressOptional = addressRepository.findByIdAndDeletedDatetimeIsNull(request.getAddressId());
-            if (addressOptional.isPresent() == false) {
-                throw new Exception("Address not found with id: " + request.getAddressId());
-            }
-            Address address = addressOptional.get();
+            Address address = addressRepository.findByIdAndDeletedDatetimeIsNull(request.getAddressId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Address not found with id: " + request.getAddressId()));
 
-            if (address.getUser().getId().equals(user.getId()) == false) {
-                throw new Exception("Address does not belong to the user");
+            if (!address.getUser().getId().equals(user.getId())) {
+                throw new BadRequestException("Address does not belong to the user");
             }
 
             BigDecimal calculatedTotalAmount = BigDecimal.ZERO;
 
             for (OrderDetailRequest detailReq : request.getDetails()) {
-                Optional<ProductPrice> priceOptional = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(detailReq.getProductId());
-                if (priceOptional.isPresent() == false) {
-                    throw new Exception("Active price not found for product id: " + detailReq.getProductId());
-                }
-                ProductPrice productPrice = priceOptional.get();
+                ProductPrice productPrice = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(detailReq.getProductId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Active price not found for product id: " + detailReq.getProductId()));
 
-                Optional<Stock> stockOptional = stockRepository.findByProductId(detailReq.getProductId());
-                if (stockOptional.isPresent() == false) {
-                    throw new Exception("Stock record not found for product id: " + detailReq.getProductId());
-                }
-                Stock stock = stockOptional.get();
+                Stock stock = stockRepository.findByProductId(detailReq.getProductId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product id: " + detailReq.getProductId()));
 
                 if (stock.getQuantity() < detailReq.getQuantity()) {
-                    throw new Exception("Insufficient stock for product: " + productPrice.getProduct().getProductName() + ". Available: " + stock.getQuantity());
+                    throw new InsufficientStockException("Insufficient stock for product: " + productPrice.getProduct().getProductName() + ". Available: " + stock.getQuantity());
                 }
 
                 BigDecimal quantityPrice = productPrice.getPrice().multiply(new BigDecimal(detailReq.getQuantity()));
@@ -107,14 +98,10 @@ public class OrderService implements IOrderService {
             List<OrderDetailResponse> savedDetailsResponse = new ArrayList<>();
 
             for (OrderDetailRequest detailReq : request.getDetails()) {
-                Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(detailReq.getProductId());
-                if (productOptional.isPresent() == false) {
-                    throw new Exception("Product not found with id: " + detailReq.getProductId());
-                }
-                Product product = productOptional.get();
+                Product product = productRepository.findByIdAndDeletedDatetimeIsNull(detailReq.getProductId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + detailReq.getProductId()));
 
-                Optional<ProductPrice> priceOptional = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(detailReq.getProductId());
-                ProductPrice productPrice = priceOptional.get();
+                ProductPrice productPrice = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(detailReq.getProductId()).get();
 
                 OrderDetail orderDetail = new OrderDetail();
                 orderDetail.setOrder(savedOrder);
@@ -123,8 +110,7 @@ public class OrderService implements IOrderService {
                 orderDetail.setUnitPrice(productPrice.getPrice());
                 OrderDetail savedDetail = orderDetailRepository.save(orderDetail);
 
-                Optional<Stock> stockOptional = stockRepository.findByProductId(product.getId());
-                Stock stock = stockOptional.get();
+                Stock stock = stockRepository.findByProductId(product.getId()).get();
                 stock.setQuantity(stock.getQuantity() - detailReq.getQuantity());
                 stockRepository.save(stock);
 
@@ -151,6 +137,8 @@ public class OrderService implements IOrderService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -160,21 +148,16 @@ public class OrderService implements IOrderService {
     @Transactional
     public OrderResponse updateOrderStatus(Long orderId, OrderStatus newStatus) {
         try {
-            Optional<Order> orderOptional = orderRepository.findById(orderId);
-            if (orderOptional.isPresent() == false) {
-                throw new Exception("Order not found with id: " + orderId);
-            }
-            Order order = orderOptional.get();
+            Order order = orderRepository.findById(orderId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
 
             if (order.getStatus() != OrderStatus.CANCELLED && newStatus == OrderStatus.CANCELLED) {
                 List<OrderDetail> details = orderDetailRepository.findByOrderIdAndDeletedDatetimeIsNull(order.getId());
                 for (OrderDetail detail : details) {
-                    Optional<Stock> stockOptional = stockRepository.findByProductId(detail.getProduct().getId());
-                    if (stockOptional.isPresent()) {
-                        Stock stock = stockOptional.get();
+                    stockRepository.findByProductId(detail.getProduct().getId()).ifPresent(stock -> {
                         stock.setQuantity(stock.getQuantity() + detail.getQuantity());
                         stockRepository.save(stock);
-                    }
+                    });
                 }
             }
 
@@ -208,6 +191,8 @@ public class OrderService implements IOrderService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -216,11 +201,8 @@ public class OrderService implements IOrderService {
     @Override
     public OrderResponse getOrderById(Long id) {
         try {
-            Optional<Order> orderOptional = orderRepository.findById(id);
-            if (orderOptional.isPresent() == false) {
-                throw new Exception("Order not found with id: " + id);
-            }
-            Order order = orderOptional.get();
+            Order order = orderRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
 
             List<OrderDetail> details = orderDetailRepository.findByOrderIdAndDeletedDatetimeIsNull(order.getId());
             List<OrderDetailResponse> detailsResponse = new ArrayList<>();
@@ -249,6 +231,8 @@ public class OrderService implements IOrderService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -290,6 +274,8 @@ public class OrderService implements IOrderService {
 
             return responseList;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -299,21 +285,21 @@ public class OrderService implements IOrderService {
     @Transactional
     public void deleteOrder(Long id) {
         try {
-            Optional<Order> orderOptional = orderRepository.findById(id);
-            if (orderOptional.isPresent() == false) {
-                throw new Exception("Order not found with id: " + id);
-            }
-            Order order = orderOptional.get();
+            Order order = orderRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
 
-            order.setDeletedDatetime(LocalDateTime.now());
+            LocalDateTime now = LocalDateTime.now();
+            order.setDeletedDatetime(now);
             orderRepository.save(order);
 
             List<OrderDetail> details = orderDetailRepository.findByOrderIdAndDeletedDatetimeIsNull(order.getId());
             for (OrderDetail detail : details) {
-                detail.setDeletedDatetime(LocalDateTime.now());
+                detail.setDeletedDatetime(now);
                 orderDetailRepository.save(detail);
             }
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }

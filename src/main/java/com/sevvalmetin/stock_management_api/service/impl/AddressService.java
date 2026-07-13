@@ -1,18 +1,20 @@
 package com.sevvalmetin.stock_management_api.service.impl;
 
+import com.sevvalmetin.stock_management_api.exception.ResourceNotFoundException;
 import com.sevvalmetin.stock_management_api.dto.request.AddressCreateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.AddressUpdateRequest;
-import com.sevvalmetin.stock_management_api.dto.response.AddressResponse;
 import com.sevvalmetin.stock_management_api.repository.AddressRepository;
+import com.sevvalmetin.stock_management_api.dto.response.AddressResponse;
 import com.sevvalmetin.stock_management_api.repository.UserRepository;
+import com.sevvalmetin.stock_management_api.exception.BaseException;
 import com.sevvalmetin.stock_management_api.service.IAddressService;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Address;
 import com.sevvalmetin.stock_management_api.entity.User;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Optional;
 import java.util.List;
 
 @Service
@@ -25,13 +27,11 @@ public class AddressService implements IAddressService {
     private UserRepository userRepository;
 
     @Override
+    @Transactional
     public AddressResponse addAddress(AddressCreateRequest request) {
         try {
-            Optional<User> userOptional = userRepository.findById(request.getUserId());
-            if (userOptional.isPresent() == false) {
-                throw new Exception("User not found with id: " + request.getUserId());
-            }
-            User user = userOptional.get();
+            User user = userRepository.findByIdAndDeletedDatetimeIsNull(request.getUserId())
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + request.getUserId()));
 
             Address address = new Address();
             address.setUser(user);
@@ -51,20 +51,19 @@ public class AddressService implements IAddressService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
     }
 
     @Override
+    @Transactional
     public AddressResponse updateAddress(Long id, AddressUpdateRequest request) {
         try {
-            // ID bilgisini doğrudan parametre olan id'den çekiyoruz:
-            Optional<Address> addressOptional = addressRepository.findById(id);
-            if (addressOptional.isPresent() == false) {
-                throw new Exception("Address not found with id: " + id);
-            }
-            Address address = addressOptional.get();
+            Address address = addressRepository.findByIdAndDeletedDatetimeIsNull(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Address not found with id: " + id));
 
             address.setTitle(request.getTitle());
             address.setAddressLine(request.getAddressLine());
@@ -82,6 +81,8 @@ public class AddressService implements IAddressService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -106,23 +107,25 @@ public class AddressService implements IAddressService {
 
             return responseList;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
     }
 
     @Override
+    @Transactional
     public void deleteAddress(Long addressId) {
         try {
-            Optional<Address> addressOptional = addressRepository.findById(addressId);
-            if (addressOptional.isPresent() == false) {
-                throw new Exception("Address not found with id: " + addressId);
-            }
-            Address address = addressOptional.get();
+            Address address = addressRepository.findByIdAndDeletedDatetimeIsNull(addressId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Address not found with id: " + addressId));
 
             address.setDeletedDatetime(LocalDateTime.now());
             addressRepository.save(address);
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }

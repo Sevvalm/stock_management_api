@@ -1,5 +1,6 @@
 package com.sevvalmetin.stock_management_api.service.impl;
 
+import com.sevvalmetin.stock_management_api.exception.ResourceNotFoundException;
 import com.sevvalmetin.stock_management_api.repository.BuyingDetailRepository;
 import com.sevvalmetin.stock_management_api.dto.response.BuyingDetailResponse;
 import com.sevvalmetin.stock_management_api.dto.request.BuyingCreateRequest;
@@ -8,9 +9,10 @@ import com.sevvalmetin.stock_management_api.repository.ProductRepository;
 import com.sevvalmetin.stock_management_api.dto.response.BuyingResponse;
 import com.sevvalmetin.stock_management_api.repository.BuyingRepository;
 import com.sevvalmetin.stock_management_api.repository.StockRepository;
+import com.sevvalmetin.stock_management_api.exception.BaseException;
 import com.sevvalmetin.stock_management_api.service.IBuyingService;
-import org.springframework.transaction.annotation.Transactional;
 import com.sevvalmetin.stock_management_api.entity.BuyingDetail;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Product;
 import com.sevvalmetin.stock_management_api.entity.Buying;
@@ -19,7 +21,6 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Optional;
 import java.util.List;
 
 @Service
@@ -55,11 +56,8 @@ public class BuyingService implements IBuyingService {
             List<BuyingDetailResponse> savedDetailsResponse = new ArrayList<>();
 
             for (BuyingDetailRequest detailReq : request.getDetails()) {
-                Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(detailReq.getProductId());
-                if (productOptional.isPresent() == false) {
-                    throw new Exception("Product not found with id: " + detailReq.getProductId());
-                }
-                Product product = productOptional.get();
+                Product product = productRepository.findByIdAndDeletedDatetimeIsNull(detailReq.getProductId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + detailReq.getProductId()));
 
                 BuyingDetail buyingDetail = new BuyingDetail();
                 buyingDetail.setBuying(savedBuying);
@@ -68,11 +66,9 @@ public class BuyingService implements IBuyingService {
                 buyingDetail.setUnitBuyingPrice(detailReq.getUnitBuyingPrice());
                 BuyingDetail savedDetail = buyingDetailRepository.save(buyingDetail);
 
-                Optional<Stock> stockOptional = stockRepository.findByProductId(product.getId());
-                if (stockOptional.isPresent() == false) {
-                    throw new Exception("Stock record not found for product: " + product.getProductName());
-                }
-                Stock stock = stockOptional.get();
+                Stock stock = stockRepository.findByProductId(product.getId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product: " + product.getProductName()));
+
                 stock.setQuantity(stock.getQuantity() + detailReq.getQuantity());
                 stockRepository.save(stock);
 
@@ -93,6 +89,8 @@ public class BuyingService implements IBuyingService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -101,11 +99,8 @@ public class BuyingService implements IBuyingService {
     @Override
     public BuyingResponse getBuyingById(Long id) {
         try {
-            Optional<Buying> buyingOptional = buyingRepository.findById(id);
-            if (buyingOptional.isPresent() == false) {
-                throw new Exception("Buying invoice not found with id: " + id);
-            }
-            Buying buying = buyingOptional.get();
+            Buying buying = buyingRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Buying invoice not found with id: " + id));
 
             List<BuyingDetail> details = buyingDetailRepository.findByBuyingIdAndDeletedDatetimeIsNull(buying.getId());
             List<BuyingDetailResponse> detailsResponse = new ArrayList<>();
@@ -128,6 +123,8 @@ public class BuyingService implements IBuyingService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -163,6 +160,8 @@ public class BuyingService implements IBuyingService {
 
             return responseList;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -172,21 +171,21 @@ public class BuyingService implements IBuyingService {
     @Transactional
     public void deleteBuying(Long id) {
         try {
-            Optional<Buying> buyingOptional = buyingRepository.findById(id);
-            if (buyingOptional.isPresent() == false) {
-                throw new Exception("Buying invoice not found with id: " + id);
-            }
-            Buying buying = buyingOptional.get();
+            Buying buying = buyingRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Buying invoice not found with id: " + id));
 
-            buying.setDeletedDatetime(LocalDateTime.now());
+            LocalDateTime now = LocalDateTime.now();
+            buying.setDeletedDatetime(now);
             buyingRepository.save(buying);
 
             List<BuyingDetail> details = buyingDetailRepository.findByBuyingIdAndDeletedDatetimeIsNull(buying.getId());
             for (BuyingDetail detail : details) {
-                detail.setDeletedDatetime(LocalDateTime.now());
+                detail.setDeletedDatetime(now);
                 buyingDetailRepository.save(detail);
             }
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }

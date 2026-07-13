@@ -2,18 +2,19 @@ package com.sevvalmetin.stock_management_api.service.impl;
 
 import com.sevvalmetin.stock_management_api.dto.request.ProductPriceCreateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.ProductPriceUpdateRequest;
+import com.sevvalmetin.stock_management_api.exception.ResourceNotFoundException;
 import com.sevvalmetin.stock_management_api.dto.response.ProductPriceResponse;
 import com.sevvalmetin.stock_management_api.repository.ProductPriceRepository;
 import com.sevvalmetin.stock_management_api.repository.ProductRepository;
 import com.sevvalmetin.stock_management_api.service.IProductPriceService;
-import com.sevvalmetin.stock_management_api.entity.ProductPrice;
+import com.sevvalmetin.stock_management_api.exception.BaseException;
 import org.springframework.transaction.annotation.Transactional;
+import com.sevvalmetin.stock_management_api.entity.ProductPrice;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Product;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Optional;
 import java.util.List;
 
 @Service
@@ -29,11 +30,8 @@ public class ProductPriceService implements IProductPriceService {
     @Transactional
     public ProductPriceResponse createPrice(ProductPriceCreateRequest request) {
         try {
-            Optional<Product> productOptional = productRepository.findByIdAndDeletedDatetimeIsNull(request.getProductId());
-            if (productOptional.isPresent() == false) {
-                throw new Exception("Product not found with id: " + request.getProductId());
-            }
-            Product product = productOptional.get();
+            Product product = productRepository.findByIdAndDeletedDatetimeIsNull(request.getProductId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + request.getProductId()));
 
             List<ProductPrice> activePrices = productPriceRepository.findByProductIdAndIsActiveTrue(request.getProductId());
             for (ProductPrice oldPrice : activePrices) {
@@ -57,19 +55,19 @@ public class ProductPriceService implements IProductPriceService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
     }
 
     @Override
+    @Transactional
     public ProductPriceResponse updatePrice(Long id, ProductPriceUpdateRequest request) {
         try {
-            Optional<ProductPrice> priceOptional = productPriceRepository.findById(id);
-            if (priceOptional.isPresent() == false) {
-                throw new Exception("Price record not found with id: " + id);
-            }
-            ProductPrice productPrice = priceOptional.get();
+            ProductPrice productPrice = productPriceRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Price record not found with id: " + id));
 
             productPrice.setPrice(request.getPrice());
             productPrice.setIsActive(request.getIsActive());
@@ -85,6 +83,8 @@ public class ProductPriceService implements IProductPriceService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -108,6 +108,8 @@ public class ProductPriceService implements IProductPriceService {
 
             return responseList;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -116,11 +118,8 @@ public class ProductPriceService implements IProductPriceService {
     @Override
     public ProductPriceResponse getActivePriceByProductId(Long productId) {
         try {
-            Optional<ProductPrice> priceOptional = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(productId);
-            if (priceOptional.isPresent() == false) {
-                throw new Exception("Active price not found for product: " + productId);
-            }
-            ProductPrice price = priceOptional.get();
+            ProductPrice price = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(productId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Active price not found for product: " + productId));
 
             ProductPriceResponse response = new ProductPriceResponse();
             response.setId(price.getId());
@@ -131,6 +130,8 @@ public class ProductPriceService implements IProductPriceService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -140,15 +141,14 @@ public class ProductPriceService implements IProductPriceService {
     @Transactional
     public void deletePrice(Long id) {
         try {
-            Optional<ProductPrice> priceOptional = productPriceRepository.findById(id);
-            if (priceOptional.isPresent() == false) {
-                throw new Exception("Price record not found with id: " + id);
-            }
-            ProductPrice productPrice = priceOptional.get();
+            ProductPrice productPrice = productPriceRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Price record not found with id: " + id));
 
             productPrice.setDeletedDatetime(LocalDateTime.now());
             productPriceRepository.save(productPrice);
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }

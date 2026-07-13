@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/prices")
+@RequestMapping("/prices")
 public class ProductPriceController {
 
     @Autowired

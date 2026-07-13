@@ -1,13 +1,14 @@
 package com.sevvalmetin.stock_management_api.service.impl;
 
+import com.sevvalmetin.stock_management_api.exception.ResourceNotFoundException;
 import com.sevvalmetin.stock_management_api.dto.response.CategoryResponse;
 import com.sevvalmetin.stock_management_api.repository.CategoryRepository;
 import com.sevvalmetin.stock_management_api.service.ICategoryService;
+import com.sevvalmetin.stock_management_api.exception.BaseException;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Category;
 import org.springframework.stereotype.Service;
 import java.util.ArrayList;
-import java.util.Optional;
 import java.util.List;
 
 @Service
@@ -35,6 +36,8 @@ public class CategoryService implements ICategoryService {
 
             return responseList;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -43,11 +46,8 @@ public class CategoryService implements ICategoryService {
     @Override
     public CategoryResponse getCategoryById(Long id) {
         try {
-            Optional<Category> categoryOptional = categoryRepository.findByIdAndDeletedDatetimeIsNull(id);
-            if (categoryOptional.isPresent() == false) {
-                throw new Exception("Category not found with id: " + id);
-            }
-            Category category = categoryOptional.get();
+            Category category = categoryRepository.findByIdAndDeletedDatetimeIsNull(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
 
             CategoryResponse response = new CategoryResponse();
             response.setId(category.getId());
@@ -59,6 +59,8 @@ public class CategoryService implements ICategoryService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }

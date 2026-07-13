@@ -1,22 +1,26 @@
 package com.sevvalmetin.stock_management_api.service.impl;
 
 import com.sevvalmetin.stock_management_api.dto.request.UserPasswordUpdateRequest;
+import com.sevvalmetin.stock_management_api.exception.EmailAlreadyExistsException;
+import com.sevvalmetin.stock_management_api.exception.ResourceNotFoundException;
 import com.sevvalmetin.stock_management_api.dto.request.UserRegisterRequest;
+import com.sevvalmetin.stock_management_api.exception.BadRequestException;
 import com.sevvalmetin.stock_management_api.dto.request.UserUpdateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.UserLoginRequest;
 import com.sevvalmetin.stock_management_api.dto.response.LoginResponse;
 import com.sevvalmetin.stock_management_api.repository.RoleRepository;
 import com.sevvalmetin.stock_management_api.repository.UserRepository;
 import com.sevvalmetin.stock_management_api.dto.response.UserResponse;
+import com.sevvalmetin.stock_management_api.exception.BaseException;
 import com.sevvalmetin.stock_management_api.entity.enums.RoleType;
 import com.sevvalmetin.stock_management_api.service.IUserService;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Role;
 import com.sevvalmetin.stock_management_api.entity.User;
 import org.springframework.stereotype.Service;
 import org.mindrot.jbcrypt.BCrypt;
 import java.time.LocalDateTime;
-import java.util.Optional;
 
 @Service
 public class UserService implements IUserService {
@@ -28,18 +32,15 @@ public class UserService implements IUserService {
     private RoleRepository roleRepository;
 
     @Override
+    @Transactional
     public UserResponse registerUser(UserRegisterRequest request) {
         try {
-            boolean emailCheck = userRepository.existsByEmailAndDeletedDatetimeIsNull(request.getEmail());
-            if (emailCheck == true) {
-                throw new Exception("Email already exists");
+            if (userRepository.existsByEmailAndDeletedDatetimeIsNull(request.getEmail())) {
+                throw new EmailAlreadyExistsException("Email already exists: " + request.getEmail());
             }
 
-            Optional<Role> roleOptional = roleRepository.findByRoleName(RoleType.CUSTOMER);
-            if (roleOptional.isPresent() == false) {
-                throw new Exception("Role CUSTOMER not found");
-            }
-            Role customerRole = roleOptional.get();
+            Role customerRole = roleRepository.findByRoleName(RoleType.CUSTOMER)
+                    .orElseThrow(() -> new ResourceNotFoundException("Role CUSTOMER not found"));
 
             String hashedPassword = BCrypt.hashpw(request.getPassword(), BCrypt.gensalt());
 
@@ -61,24 +62,23 @@ public class UserService implements IUserService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
     }
 
     @Override
+    @Transactional
     public UserResponse updateUser(Long id, UserUpdateRequest request) {
         try {
-            Optional<User> userOptional = userRepository.findByIdAndDeletedDatetimeIsNull(id);
-            if (userOptional.isPresent() == false) {
-                throw new Exception("User not found with id: " + id);
-            }
-            User user = userOptional.get();
+            User user = userRepository.findByIdAndDeletedDatetimeIsNull(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
 
-            if (user.getEmail().equalsIgnoreCase(request.getEmail()) == false) {
-                boolean emailCheck = userRepository.existsByEmailAndDeletedDatetimeIsNull(request.getEmail());
-                if (emailCheck == true) {
-                    throw new Exception("Email already exists");
+            if (!user.getEmail().equalsIgnoreCase(request.getEmail())) {
+                if (userRepository.existsByEmailAndDeletedDatetimeIsNull(request.getEmail())) {
+                    throw new EmailAlreadyExistsException("Email already exists: " + request.getEmail());
                 }
             }
 
@@ -97,29 +97,30 @@ public class UserService implements IUserService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
     }
 
     @Override
+    @Transactional
     public void updatePassword(Long id, UserPasswordUpdateRequest request) {
         try {
-            Optional<User> userOptional = userRepository.findByIdAndDeletedDatetimeIsNull(id);
-            if (userOptional.isPresent() == false) {
-                throw new Exception("User not found with id: " + id);
-            }
-            User user = userOptional.get();
+            User user = userRepository.findByIdAndDeletedDatetimeIsNull(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
 
-            boolean isOldPasswordMatch = BCrypt.checkpw(request.getOldPassword(), user.getPassword());
-            if (isOldPasswordMatch == false) {
-                throw new Exception("Current password does not match");
+            if (!BCrypt.checkpw(request.getOldPassword(), user.getPassword())) {
+                throw new BadRequestException("Current password does not match");
             }
 
-            String hashedNewPassword = BCrypt.hashpw(request.getNewPassword(), BCrypt.gensalt());
-            user.setPassword(hashedNewPassword);
+            String hashedPassword = BCrypt.hashpw(request.getNewPassword(), BCrypt.gensalt());
+            user.setPassword(hashedPassword);
             userRepository.save(user);
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -128,15 +129,11 @@ public class UserService implements IUserService {
     @Override
     public LoginResponse loginUser(UserLoginRequest request) {
         try {
-            Optional<User> userOptional = userRepository.findByEmailAndDeletedDatetimeIsNull(request.getEmail());
-            if (userOptional.isPresent() == false) {
-                throw new Exception("Invalid email or password");
-            }
-            User user = userOptional.get();
+            User user = userRepository.findByEmailAndDeletedDatetimeIsNull(request.getEmail())
+                    .orElseThrow(() -> new BadRequestException("Invalid email or password"));
 
-            boolean isPasswordMatch = BCrypt.checkpw(request.getPassword(), user.getPassword());
-            if (isPasswordMatch == false) {
-                throw new Exception("Invalid email or password");
+            if (!BCrypt.checkpw(request.getPassword(), user.getPassword())) {
+                throw new BadRequestException("Invalid email or password");
             }
 
             LoginResponse response = new LoginResponse();
@@ -148,23 +145,25 @@ public class UserService implements IUserService {
 
             return response;
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
     }
 
     @Override
+    @Transactional
     public void deleteUser(Long userId) {
         try {
-            Optional<User> userOptional = userRepository.findByIdAndDeletedDatetimeIsNull(userId);
-            if (userOptional.isPresent() == false) {
-                throw new Exception("User not found with id: " + userId);
-            }
-            User user = userOptional.get();
+            User user = userRepository.findByIdAndDeletedDatetimeIsNull(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
 
             user.setDeletedDatetime(LocalDateTime.now());
             userRepository.save(user);
 
+        } catch (BaseException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
