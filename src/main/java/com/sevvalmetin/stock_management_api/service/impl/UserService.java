@@ -10,14 +10,14 @@ import com.sevvalmetin.stock_management_api.exception.BadRequestException;
 import com.sevvalmetin.stock_management_api.dto.request.UserLoginRequest;
 import com.sevvalmetin.stock_management_api.dto.response.LoginResponse;
 import com.sevvalmetin.stock_management_api.security.CustomUserDetails;
-import com.sevvalmetin.stock_management_api.repository.RoleRepository;
 import com.sevvalmetin.stock_management_api.repository.UserRepository;
+import com.sevvalmetin.stock_management_api.repository.RoleRepository;
 import com.sevvalmetin.stock_management_api.dto.response.UserResponse;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import com.sevvalmetin.stock_management_api.exception.BaseException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.sevvalmetin.stock_management_api.service.IUserService;
-import org.springframework.transaction.annotation.Transactional;
 import com.sevvalmetin.stock_management_api.entity.SystemLookup;
+import org.springframework.transaction.annotation.Transactional;
 import com.sevvalmetin.stock_management_api.security.JwtService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -185,6 +185,39 @@ public class UserService implements IUserService {
 
             user.setDeletedDatetime(LocalDateTime.now());
             userRepository.save(user);
+
+        } catch (BaseException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional
+    public UserResponse updateUserRole(Long id, String roleKey) {
+        try {
+            User user = userRepository.findByIdAndDeletedDatetimeIsNull(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+
+            SystemLookup roleLookup = systemLookupRepository.findByLookupGroupAndLookupKeyAndDeletedDatetimeIsNullAndIsActiveTrue(
+                            "ROLE_TYPE", roleKey.toUpperCase())
+                    .orElseThrow(() -> new ResourceNotFoundException("Role lookup not found for key: " + roleKey));
+
+            Role newRole = roleRepository.findByRoleName(roleLookup)
+                    .orElseThrow(() -> new ResourceNotFoundException("Role record not found in Role table for lookup: " + roleKey));
+
+            user.setRole(newRole);
+            User updatedUser = userRepository.save(user);
+
+            UserResponse response = new UserResponse();
+            response.setId(updatedUser.getId());
+            response.setFirstName(updatedUser.getFirstName());
+            response.setLastName(updatedUser.getLastName());
+            response.setEmail(updatedUser.getEmail());
+            response.setRoleName(updatedUser.getRole().getRoleName().getLookupKey());
+
+            return response;
 
         } catch (BaseException e) {
             throw e;

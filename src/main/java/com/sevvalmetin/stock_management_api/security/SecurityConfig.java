@@ -45,8 +45,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/products/update/{id}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/products/delete/{id}").hasRole("ADMIN")
                         .requestMatchers("/prices/add", "/prices/update/{id}", "/prices/delete/{id}", "/prices/history/{productId}").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/users/*/role").hasRole("ADMIN")
 
-                        //Sadece ADMIN ekleme/güncelleme/silme yapabilir
+                        //Sadece ADMIN ekleme/güncelleme/silme
                         .requestMatchers(HttpMethod.POST, "/lookups/add").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/lookups/update/{id}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/lookups/delete/{id}").hasRole("ADMIN")

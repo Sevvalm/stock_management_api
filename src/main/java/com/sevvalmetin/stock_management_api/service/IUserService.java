@@ -1,8 +1,8 @@
 package com.sevvalmetin.stock_management_api.service;
 
+import com.sevvalmetin.stock_management_api.dto.request.UserPasswordUpdateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.UserRegisterRequest;
 import com.sevvalmetin.stock_management_api.dto.request.UserUpdateRequest;
-import com.sevvalmetin.stock_management_api.dto.request.UserPasswordUpdateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.UserLoginRequest;
 import com.sevvalmetin.stock_management_api.dto.response.LoginResponse;
 import com.sevvalmetin.stock_management_api.dto.response.UserResponse;
@@ -18,4 +18,6 @@ public interface IUserService {
     void updatePassword(Long id, UserPasswordUpdateRequest request);
 
     void deleteUser(Long userId);
+
+    UserResponse updateUserRole(Long id, String roleKey);
 }

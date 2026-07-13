@@ -13,6 +13,7 @@ import com.sevvalmetin.stock_management_api.repository.AddressRepository;
 import com.sevvalmetin.stock_management_api.repository.ProductRepository;
 import com.sevvalmetin.stock_management_api.repository.StockRepository;
 import com.sevvalmetin.stock_management_api.repository.OrderRepository;
+import com.sevvalmetin.stock_management_api.security.CustomUserDetails;
 import com.sevvalmetin.stock_management_api.dto.response.OrderResponse;
 import com.sevvalmetin.stock_management_api.repository.UserRepository;
 import com.sevvalmetin.stock_management_api.exception.BaseException;
@@ -164,11 +165,28 @@ public class OrderService implements IOrderService {
             Order order = orderRepository.findById(orderId)
                     .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
 
+            org.springframework.security.core.Authentication authentication =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            CustomUserDetails currentUserDetails = (CustomUserDetails) authentication.getPrincipal();
+            User currentUser = currentUserDetails.getUser();
+            String currentUserRole = currentUser.getRole().getRoleName().getLookupKey();
+
+            if (currentUserRole.equalsIgnoreCase("CUSTOMER")) {
+                if (!order.getUser().getId().equals(currentUser.getId())) {
+                    throw new BadRequestException("You can only update your own orders");
+                }
+                if (!newStatusKey.equalsIgnoreCase("CANCELLED")) {
+                    throw new BadRequestException("Customers can only cancel their orders");
+                }
+                if (!order.getStatus().getLookupKey().equalsIgnoreCase("PENDING")) {
+                    throw new BadRequestException("You can only cancel pending orders");
+                }
+            }
+
             SystemLookup newStatus = systemLookupRepository.findByLookupGroupAndLookupKeyAndDeletedDatetimeIsNullAndIsActiveTrue(
                             "ORDER_STATUS", newStatusKey.toUpperCase())
                     .orElseThrow(() -> new ResourceNotFoundException("Order status lookup not found: " + newStatusKey));
 
-            // Sipariş İptal (CANCELLED) durumuna çekiliyorsa stok iadesi yapılıyor
             if (!order.getStatus().getLookupKey().equalsIgnoreCase("CANCELLED")
                     && newStatus.getLookupKey().equalsIgnoreCase("CANCELLED")) {
 
