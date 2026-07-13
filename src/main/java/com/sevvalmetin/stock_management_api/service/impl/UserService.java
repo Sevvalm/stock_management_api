@@ -1,25 +1,27 @@
 package com.sevvalmetin.stock_management_api.service.impl;
 
-import com.sevvalmetin.stock_management_api.dto.request.UserPasswordUpdateRequest;
 import com.sevvalmetin.stock_management_api.exception.EmailAlreadyExistsException;
+import com.sevvalmetin.stock_management_api.dto.request.UserPasswordUpdateRequest;
 import com.sevvalmetin.stock_management_api.exception.ResourceNotFoundException;
 import com.sevvalmetin.stock_management_api.dto.request.UserRegisterRequest;
-import com.sevvalmetin.stock_management_api.exception.BadRequestException;
 import com.sevvalmetin.stock_management_api.dto.request.UserUpdateRequest;
+import com.sevvalmetin.stock_management_api.exception.BadRequestException;
 import com.sevvalmetin.stock_management_api.dto.request.UserLoginRequest;
 import com.sevvalmetin.stock_management_api.dto.response.LoginResponse;
+import com.sevvalmetin.stock_management_api.security.CustomUserDetails;
 import com.sevvalmetin.stock_management_api.repository.RoleRepository;
 import com.sevvalmetin.stock_management_api.repository.UserRepository;
 import com.sevvalmetin.stock_management_api.dto.response.UserResponse;
 import com.sevvalmetin.stock_management_api.exception.BaseException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.sevvalmetin.stock_management_api.entity.enums.RoleType;
 import com.sevvalmetin.stock_management_api.service.IUserService;
 import org.springframework.transaction.annotation.Transactional;
+import com.sevvalmetin.stock_management_api.security.JwtService;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.sevvalmetin.stock_management_api.entity.Role;
 import com.sevvalmetin.stock_management_api.entity.User;
 import org.springframework.stereotype.Service;
-import org.mindrot.jbcrypt.BCrypt;
 import java.time.LocalDateTime;
 
 @Service
@@ -30,6 +32,12 @@ public class UserService implements IUserService {
 
     @Autowired
     private RoleRepository roleRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtService jwtService;
 
     @Override
     @Transactional
@@ -42,7 +50,7 @@ public class UserService implements IUserService {
             Role customerRole = roleRepository.findByRoleName(RoleType.CUSTOMER)
                     .orElseThrow(() -> new ResourceNotFoundException("Role CUSTOMER not found"));
 
-            String hashedPassword = BCrypt.hashpw(request.getPassword(), BCrypt.gensalt());
+            String hashedPassword = passwordEncoder.encode(request.getPassword());
 
             User user = new User();
             user.setFirstName(request.getFirstName());
@@ -111,12 +119,12 @@ public class UserService implements IUserService {
             User user = userRepository.findByIdAndDeletedDatetimeIsNull(id)
                     .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
 
-            if (!BCrypt.checkpw(request.getOldPassword(), user.getPassword())) {
+            if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
                 throw new BadRequestException("Current password does not match");
             }
 
-            String hashedPassword = BCrypt.hashpw(request.getNewPassword(), BCrypt.gensalt());
-            user.setPassword(hashedPassword);
+            String hashedNewPassword = passwordEncoder.encode(request.getNewPassword());
+            user.setPassword(hashedNewPassword);
             userRepository.save(user);
 
         } catch (BaseException e) {
@@ -132,9 +140,12 @@ public class UserService implements IUserService {
             User user = userRepository.findByEmailAndDeletedDatetimeIsNull(request.getEmail())
                     .orElseThrow(() -> new BadRequestException("Invalid email or password"));
 
-            if (!BCrypt.checkpw(request.getPassword(), user.getPassword())) {
+            if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
                 throw new BadRequestException("Invalid email or password");
             }
+
+            CustomUserDetails userDetails = new CustomUserDetails(user);
+            String token = jwtService.generateToken(userDetails);
 
             LoginResponse response = new LoginResponse();
             response.setId(user.getId());
@@ -142,6 +153,7 @@ public class UserService implements IUserService {
             response.setLastName(user.getLastName());
             response.setEmail(user.getEmail());
             response.setRoleName(user.getRole().getRoleName().name());
+            response.setToken(token);
 
             return response;
 
