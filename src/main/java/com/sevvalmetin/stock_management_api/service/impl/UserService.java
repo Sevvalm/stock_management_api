@@ -11,7 +11,6 @@ import com.sevvalmetin.stock_management_api.dto.request.UserLoginRequest;
 import com.sevvalmetin.stock_management_api.dto.response.LoginResponse;
 import com.sevvalmetin.stock_management_api.security.CustomUserDetails;
 import com.sevvalmetin.stock_management_api.repository.UserRepository;
-import com.sevvalmetin.stock_management_api.repository.RoleRepository;
 import com.sevvalmetin.stock_management_api.dto.response.UserResponse;
 import com.sevvalmetin.stock_management_api.exception.BaseException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sevvalmetin.stock_management_api.security.JwtService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import com.sevvalmetin.stock_management_api.entity.Role;
 import com.sevvalmetin.stock_management_api.entity.User;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
@@ -31,9 +29,6 @@ public class UserService implements IUserService {
 
     @Autowired
     private UserRepository userRepository;
-
-    @Autowired
-    private RoleRepository roleRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -55,12 +50,9 @@ public class UserService implements IUserService {
                 throw new EmailAlreadyExistsException("Email already exists: " + request.getEmail());
             }
 
-            SystemLookup customerLookup = systemLookupRepository.findByLookupGroupAndLookupKeyAndDeletedDatetimeIsNullAndIsActiveTrue(
+            SystemLookup customerRole = systemLookupRepository.findByLookupGroupAndLookupKeyAndDeletedDatetimeIsNullAndIsActiveTrue(
                             "ROLE_TYPE", defaultRoleKey.toUpperCase())
                     .orElseThrow(() -> new ResourceNotFoundException("Default Customer role lookup not found: " + defaultRoleKey));
-
-            Role customerRole = roleRepository.findByRoleName(customerLookup)
-                    .orElseThrow(() -> new ResourceNotFoundException("Role not found with lookup name: " + defaultRoleKey));
 
             String hashedPassword = passwordEncoder.encode(request.getPassword());
 
@@ -78,7 +70,7 @@ public class UserService implements IUserService {
             response.setFirstName(savedUser.getFirstName());
             response.setLastName(savedUser.getLastName());
             response.setEmail(savedUser.getEmail());
-            response.setRoleName(savedUser.getRole().getRoleName().getLookupKey());
+            response.setRoleName(savedUser.getRole().getLookupKey());
 
             return response;
 
@@ -113,7 +105,7 @@ public class UserService implements IUserService {
             response.setFirstName(updatedUser.getFirstName());
             response.setLastName(updatedUser.getLastName());
             response.setEmail(updatedUser.getEmail());
-            response.setRoleName(updatedUser.getRole().getRoleName().getLookupKey());
+            response.setRoleName(updatedUser.getRole().getLookupKey());
 
             return response;
 
@@ -164,7 +156,7 @@ public class UserService implements IUserService {
             response.setFirstName(user.getFirstName());
             response.setLastName(user.getLastName());
             response.setEmail(user.getEmail());
-            response.setRoleName(user.getRole().getRoleName().getLookupKey());
+            response.setRoleName(user.getRole().getLookupKey());
             response.setToken(token);
 
             return response;
@@ -204,10 +196,7 @@ public class UserService implements IUserService {
                             "ROLE_TYPE", roleKey.toUpperCase())
                     .orElseThrow(() -> new ResourceNotFoundException("Role lookup not found for key: " + roleKey));
 
-            Role newRole = roleRepository.findByRoleName(roleLookup)
-                    .orElseThrow(() -> new ResourceNotFoundException("Role record not found in Role table for lookup: " + roleKey));
-
-            user.setRole(newRole);
+            user.setRole(roleLookup);
             User updatedUser = userRepository.save(user);
 
             UserResponse response = new UserResponse();
@@ -215,7 +204,7 @@ public class UserService implements IUserService {
             response.setFirstName(updatedUser.getFirstName());
             response.setLastName(updatedUser.getLastName());
             response.setEmail(updatedUser.getEmail());
-            response.setRoleName(updatedUser.getRole().getRoleName().getLookupKey());
+            response.setRoleName(updatedUser.getRole().getLookupKey());
 
             return response;
 

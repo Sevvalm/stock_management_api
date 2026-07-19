@@ -33,7 +33,7 @@ public class StockService implements IStockService {
             Product product = productRepository.findByIdAndDeletedDatetimeIsNull(request.getProductId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + request.getProductId()));
 
-            if (stockRepository.findByProductId(request.getProductId()).isPresent()) {
+            if (stockRepository.findByProductIdAndDeletedDatetimeIsNull(request.getProductId()).isPresent()) {
                 throw new BadRequestException("Stock record already exists for product id: " + request.getProductId());
             }
 
@@ -62,7 +62,7 @@ public class StockService implements IStockService {
     @Transactional
     public StockResponse updateStock(Long id, StockUpdateRequest request) {
         try {
-            Stock stock = stockRepository.findById(id)
+            Stock stock = stockRepository.findByIdAndDeletedDatetimeIsNull(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Stock record not found with id: " + id));
 
             stock.setQuantity(request.getQuantity());
@@ -87,7 +87,7 @@ public class StockService implements IStockService {
     @Override
     public StockResponse getStockByProductId(Long productId) {
         try {
-            Stock stock = stockRepository.findByProductId(productId)
+            Stock stock = stockRepository.findByProductIdAndDeletedDatetimeIsNull(productId)
                     .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product: " + productId));
 
             StockResponse stockResponse = new StockResponse();
@@ -133,7 +133,7 @@ public class StockService implements IStockService {
     @Transactional
     public void increaseStock(Long productId, Integer quantity) {
         try {
-            Stock stock = stockRepository.findByProductId(productId)
+            Stock stock = stockRepository.findByProductIdAndDeletedDatetimeIsNull(productId)
                     .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product id: " + productId));
 
             stock.setQuantity(stock.getQuantity() + quantity);
@@ -150,7 +150,7 @@ public class StockService implements IStockService {
     @Transactional
     public void decreaseStock(Long productId, Integer quantity) {
         try {
-            Stock stock = stockRepository.findByProductId(productId)
+            Stock stock = stockRepository.findByProductIdAndDeletedDatetimeIsNull(productId)
                     .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product id: " + productId));
 
             if (stock.getQuantity() < quantity) {

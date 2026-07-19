@@ -15,4 +15,6 @@ public interface IOrderService {
     List<OrderResponse> getAllOrders();
 
     void deleteOrder(Long id);
+
+    List<OrderResponse> getOrdersByUserId(Long userId);
 }

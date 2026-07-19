@@ -85,7 +85,7 @@ public class OrderService implements IOrderService {
                 ProductPrice productPrice = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(detailReq.getProductId())
                         .orElseThrow(() -> new ResourceNotFoundException("Active price not found for product id: " + detailReq.getProductId()));
 
-                Stock stock = stockRepository.findByProductId(detailReq.getProductId())
+                Stock stock = stockRepository.findByProductIdAndDeletedDatetimeIsNull(detailReq.getProductId())
                         .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product id: " + detailReq.getProductId()));
 
                 if (stock.getQuantity() < detailReq.getQuantity()) {
@@ -123,7 +123,7 @@ public class OrderService implements IOrderService {
                 orderDetail.setUnitPrice(productPrice.getPrice());
                 OrderDetail savedDetail = orderDetailRepository.save(orderDetail);
 
-                Stock stock = stockRepository.findByProductId(product.getId()).get();
+                Stock stock = stockRepository.findByProductIdAndDeletedDatetimeIsNull(product.getId()).get();
                 stock.setQuantity(stock.getQuantity() - detailReq.getQuantity());
                 stockRepository.save(stock);
 
@@ -169,7 +169,7 @@ public class OrderService implements IOrderService {
                     org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
             CustomUserDetails currentUserDetails = (CustomUserDetails) authentication.getPrincipal();
             User currentUser = currentUserDetails.getUser();
-            String currentUserRole = currentUser.getRole().getRoleName().getLookupKey();
+            String currentUserRole = currentUser.getRole().getLookupKey();
 
             if (currentUserRole.equalsIgnoreCase("CUSTOMER")) {
                 if (!order.getUser().getId().equals(currentUser.getId())) {
@@ -192,7 +192,7 @@ public class OrderService implements IOrderService {
 
                 List<OrderDetail> details = orderDetailRepository.findByOrderIdAndDeletedDatetimeIsNull(order.getId());
                 for (OrderDetail detail : details) {
-                    stockRepository.findByProductId(detail.getProduct().getId()).ifPresent(stock -> {
+                    stockRepository.findByProductIdAndDeletedDatetimeIsNull(detail.getProduct().getId()).ifPresent(stock -> {
                         stock.setQuantity(stock.getQuantity() + detail.getQuantity());
                         stockRepository.save(stock);
                     });
@@ -338,6 +338,63 @@ public class OrderService implements IOrderService {
                 detail.setDeletedDatetime(now);
                 orderDetailRepository.save(detail);
             }
+
+        } catch (BaseException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    public List<OrderResponse> getOrdersByUserId(Long userId) {
+        try {
+            org.springframework.security.core.Authentication authentication =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            CustomUserDetails currentUserDetails = (CustomUserDetails) authentication.getPrincipal();
+            User currentUser = currentUserDetails.getUser();
+
+            String currentUserRole = currentUser.getRole().getLookupKey();
+
+            if (currentUserRole.equalsIgnoreCase("CUSTOMER")) {
+                if (!userId.equals(currentUser.getId())) {
+                    throw new BadRequestException("You can only retrieve your own orders");
+                }
+            }
+
+            List<Order> orders = orderRepository.findByUserIdAndDeletedDatetimeIsNull(userId);
+            List<OrderResponse> responseList = new ArrayList<>();
+
+            for (Order order : orders) {
+                List<OrderDetail> details = orderDetailRepository.findByOrderIdAndDeletedDatetimeIsNull(order.getId());
+                List<OrderDetailResponse> detailsResponse = new ArrayList<>();
+
+                for (OrderDetail detail : details) {
+                    OrderDetailResponse detailRes = new OrderDetailResponse();
+                    detailRes.setId(detail.getId());
+                    detailRes.setProductId(detail.getProduct().getId());
+                    detailRes.setProductName(detail.getProduct().getProductName());
+                    detailRes.setQuantity(detail.getQuantity());
+                    detailRes.setUnitPrice(detail.getUnitPrice());
+                    detailsResponse.add(detailRes);
+                }
+
+                OrderResponse response = new OrderResponse();
+                response.setId(order.getId());
+                response.setUserId(order.getUser().getId());
+                response.setUserEmail(order.getUser().getEmail());
+                response.setAddressId(order.getAddress().getId());
+                response.setAddressTitle(order.getAddress().getTitle());
+                response.setAddressLine(order.getAddress().getAddressLine());
+                response.setOrderDate(order.getOrderDate());
+                response.setTotalAmount(order.getTotalAmount());
+                response.setStatusKey(order.getStatus().getLookupKey());
+                response.setStatusDisplay(order.getStatus().getDisplayValue());
+                response.setDetails(detailsResponse);
+                responseList.add(response);
+            }
+
+            return responseList;
 
         } catch (BaseException e) {
             throw e;

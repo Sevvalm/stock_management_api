@@ -9,4 +9,6 @@ import java.util.List;
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
     List<Order> findByDeletedDatetimeIsNull();
+
+    List<Order> findByUserIdAndDeletedDatetimeIsNull(Long userId);
 }

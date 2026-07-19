@@ -55,6 +55,11 @@ public class SystemLookupService implements ISystemLookupService {
             SystemLookup lookup = systemLookupRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Lookup record not found with id: " + id));
 
+            List<String> criticalKeys = List.of("CUSTOMER", "ADMIN", "PENDING", "CANCELLED", "COMPLETED");
+            if (criticalKeys.contains(lookup.getLookupKey().toUpperCase()) && !request.getIsActive()) {
+                throw new BadRequestException("Sistemden '" + lookup.getLookupKey() + "' tanımı pasifleştirilemez.");
+            }
+
             lookup.setDisplayValue(request.getDisplayValue());
             lookup.setIsActive(request.getIsActive());
 
@@ -126,6 +131,11 @@ public class SystemLookupService implements ISystemLookupService {
         try {
             SystemLookup lookup = systemLookupRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Lookup record not found with id: " + id));
+
+            List<String> criticalKeys = List.of("CUSTOMER", "ADMIN", "PENDING", "CANCELLED", "COMPLETED");
+            if (criticalKeys.contains(lookup.getLookupKey().toUpperCase())) {
+                throw new BadRequestException("Sistemden '" + lookup.getLookupKey() + "' tanımı silinemez.");
+            }
 
             lookup.setDeletedDatetime(LocalDateTime.now());
             lookup.setIsActive(false);

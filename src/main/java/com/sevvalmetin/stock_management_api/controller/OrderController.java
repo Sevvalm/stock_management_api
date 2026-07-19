@@ -47,4 +47,9 @@ public class OrderController {
         orderService.deleteOrder(id);
         return "Order deleted successfully";
     }
+
+    @GetMapping("/user/{userId}")
+    public List<OrderResponse> getOrdersByUserId(@PathVariable Long userId) {
+        return orderService.getOrdersByUserId(userId);
+    }
 }

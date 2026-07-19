@@ -19,8 +19,8 @@ import lombok.Data;
 public class User extends BaseEntity {
 
     @ManyToOne
-    @JoinColumn(name = "role_id", nullable = false)
-    private Role role;
+    @JoinColumn(name = "role_lookup_id", nullable = false)
+    private SystemLookup role;
 
     @Column(name = "first_name", nullable = false)
     private String firstName;

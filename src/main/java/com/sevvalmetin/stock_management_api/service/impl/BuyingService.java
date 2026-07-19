@@ -198,6 +198,7 @@ public class BuyingService implements IBuyingService {
 
             List<BuyingDetail> details = buyingDetailRepository.findByBuyingIdAndDeletedDatetimeIsNull(buying.getId());
             for (BuyingDetail detail : details) {
+                stockService.decreaseStock(detail.getProduct().getId(), detail.getQuantity());
                 detail.setDeletedDatetime(now);
                 buyingDetailRepository.save(detail);
             }

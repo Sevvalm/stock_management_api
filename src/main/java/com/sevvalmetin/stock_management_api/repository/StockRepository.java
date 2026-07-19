@@ -11,5 +11,9 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
 
     Optional<Stock> findByProductId(Long productId);
 
+    Optional<Stock> findByProductIdAndDeletedDatetimeIsNull(Long productId);
+
+    Optional<Stock> findByIdAndDeletedDatetimeIsNull(Long id);
+
     List<Stock> findByDeletedDatetimeIsNull();
 }
