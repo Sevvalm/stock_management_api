@@ -3,8 +3,10 @@ package com.sevvalmetin.stock_management_api.service.impl;
 import com.sevvalmetin.stock_management_api.exception.ResourceNotFoundException;
 import com.sevvalmetin.stock_management_api.dto.request.AddressCreateRequest;
 import com.sevvalmetin.stock_management_api.dto.request.AddressUpdateRequest;
+import com.sevvalmetin.stock_management_api.exception.BadRequestException;
 import com.sevvalmetin.stock_management_api.repository.AddressRepository;
 import com.sevvalmetin.stock_management_api.dto.response.AddressResponse;
+import com.sevvalmetin.stock_management_api.security.CustomUserDetails;
 import com.sevvalmetin.stock_management_api.repository.UserRepository;
 import com.sevvalmetin.stock_management_api.exception.BaseException;
 import com.sevvalmetin.stock_management_api.service.IAddressService;
@@ -30,6 +32,16 @@ public class AddressService implements IAddressService {
     @Transactional
     public AddressResponse addAddress(AddressCreateRequest request) {
         try {
+            org.springframework.security.core.Authentication authentication =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            CustomUserDetails currentUserDetails = (CustomUserDetails) authentication.getPrincipal();
+            User currentUser = currentUserDetails.getUser();
+            String currentUserRole = currentUser.getRole().getLookupKey();
+
+            if (!currentUserRole.equalsIgnoreCase("ADMIN") && !currentUser.getId().equals(request.getUserId())) {
+                throw new BadRequestException("You are not authorized to add address for this user");
+            }
+
             User user = userRepository.findByIdAndDeletedDatetimeIsNull(request.getUserId())
                     .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + request.getUserId()));
 
@@ -62,8 +74,18 @@ public class AddressService implements IAddressService {
     @Transactional
     public AddressResponse updateAddress(Long id, AddressUpdateRequest request) {
         try {
+            org.springframework.security.core.Authentication authentication =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            CustomUserDetails currentUserDetails = (CustomUserDetails) authentication.getPrincipal();
+            User currentUser = currentUserDetails.getUser();
+            String currentUserRole = currentUser.getRole().getLookupKey();
+
             Address address = addressRepository.findByIdAndDeletedDatetimeIsNull(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Address not found with id: " + id));
+
+            if (!currentUserRole.equalsIgnoreCase("ADMIN") && !address.getUser().getId().equals(currentUser.getId())) {
+                throw new BadRequestException("You are not authorized to update this address");
+            }
 
             address.setTitle(request.getTitle());
             address.setAddressLine(request.getAddressLine());
@@ -91,6 +113,16 @@ public class AddressService implements IAddressService {
     @Override
     public List<AddressResponse> getActiveAddressesByUserId(Long userId) {
         try {
+            org.springframework.security.core.Authentication authentication =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            CustomUserDetails currentUserDetails = (CustomUserDetails) authentication.getPrincipal();
+            User currentUser = currentUserDetails.getUser();
+            String currentUserRole = currentUser.getRole().getLookupKey();
+
+            if (!currentUserRole.equalsIgnoreCase("ADMIN") && !currentUser.getId().equals(userId)) {
+                throw new BadRequestException("You are not authorized to retrieve addresses of this user");
+            }
+
             List<Address> addresses = addressRepository.findByUserIdAndDeletedDatetimeIsNull(userId);
             List<AddressResponse> responseList = new ArrayList<>();
 
@@ -118,8 +150,18 @@ public class AddressService implements IAddressService {
     @Transactional
     public void deleteAddress(Long addressId) {
         try {
+            org.springframework.security.core.Authentication authentication =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            CustomUserDetails currentUserDetails = (CustomUserDetails) authentication.getPrincipal();
+            User currentUser = currentUserDetails.getUser();
+            String currentUserRole = currentUser.getRole().getLookupKey();
+
             Address address = addressRepository.findByIdAndDeletedDatetimeIsNull(addressId)
                     .orElseThrow(() -> new ResourceNotFoundException("Address not found with id: " + addressId));
+
+            if (!currentUserRole.equalsIgnoreCase("ADMIN") && !address.getUser().getId().equals(currentUser.getId())) {
+                throw new BadRequestException("You are not authorized to delete this address");
+            }
 
             address.setDeletedDatetime(LocalDateTime.now());
             addressRepository.save(address);

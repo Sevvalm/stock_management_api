@@ -36,6 +36,19 @@ public class ProductService implements IProductService {
     @Autowired
     private ProductPriceRepository productPriceRepository;
 
+    private ProductResponse mapToResponse(Product product) {
+        ProductResponse response = new ProductResponse();
+        response.setId(product.getId());
+        response.setProductName(product.getProductName());
+        response.setCategoryId(product.getCategory().getId());
+        response.setCategoryName(product.getCategory().getCategoryName());
+
+        productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(product.getId())
+                .ifPresent(productPrice -> response.setPrice(productPrice.getPrice()));
+
+        return response;
+    }
+
     @Override
     @Transactional
     public ProductResponse createProduct(ProductCreateRequest request) {
@@ -54,13 +67,7 @@ public class ProductService implements IProductService {
             stock.setQuantity(0);
             stockRepository.save(stock);
 
-            ProductResponse response = new ProductResponse();
-            response.setId(savedProduct.getId());
-            response.setProductName(savedProduct.getProductName());
-            response.setCategoryId(savedProduct.getCategory().getId());
-            response.setCategoryName(savedProduct.getCategory().getCategoryName());
-
-            return response;
+            return mapToResponse(savedProduct);
 
         } catch (BaseException e) {
             throw e;
@@ -84,13 +91,7 @@ public class ProductService implements IProductService {
 
             Product updatedProduct = productRepository.save(product);
 
-            ProductResponse response = new ProductResponse();
-            response.setId(updatedProduct.getId());
-            response.setProductName(updatedProduct.getProductName());
-            response.setCategoryId(updatedProduct.getCategory().getId());
-            response.setCategoryName(updatedProduct.getCategory().getCategoryName());
-
-            return response;
+            return mapToResponse(updatedProduct);
 
         } catch (BaseException e) {
             throw e;
@@ -105,13 +106,7 @@ public class ProductService implements IProductService {
             Product product = productRepository.findByIdAndDeletedDatetimeIsNull(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
 
-            ProductResponse response = new ProductResponse();
-            response.setId(product.getId());
-            response.setProductName(product.getProductName());
-            response.setCategoryId(product.getCategory().getId());
-            response.setCategoryName(product.getCategory().getCategoryName());
-
-            return response;
+            return mapToResponse(product);
 
         } catch (BaseException e) {
             throw e;
@@ -127,12 +122,7 @@ public class ProductService implements IProductService {
             List<ProductResponse> responseList = new ArrayList<>();
 
             for (Product product : products) {
-                ProductResponse response = new ProductResponse();
-                response.setId(product.getId());
-                response.setProductName(product.getProductName());
-                response.setCategoryId(product.getCategory().getId());
-                response.setCategoryName(product.getCategory().getCategoryName());
-                responseList.add(response);
+                responseList.add(mapToResponse(product));
             }
 
             return responseList;

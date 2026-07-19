@@ -33,7 +33,9 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class OrderService implements IOrderService {
@@ -79,19 +81,30 @@ public class OrderService implements IOrderService {
                 throw new BadRequestException("Address does not belong to the user");
             }
 
-            BigDecimal calculatedTotalAmount = BigDecimal.ZERO;
-
+            Map<Long, Integer> aggregatedQuantities = new HashMap<>();
             for (OrderDetailRequest detailReq : request.getDetails()) {
-                ProductPrice productPrice = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(detailReq.getProductId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Active price not found for product id: " + detailReq.getProductId()));
+                aggregatedQuantities.put(detailReq.getProductId(),
+                        aggregatedQuantities.getOrDefault(detailReq.getProductId(), 0) + detailReq.getQuantity());
+            }
 
-                Stock stock = stockRepository.findByProductIdAndDeletedDatetimeIsNull(detailReq.getProductId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product id: " + detailReq.getProductId()));
+            for (Map.Entry<Long, Integer> entry : aggregatedQuantities.entrySet()) {
+                Long productId = entry.getKey();
+                Integer totalQuantity = entry.getValue();
 
-                if (stock.getQuantity() < detailReq.getQuantity()) {
+                ProductPrice productPrice = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(productId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Active price not found for product id: " + productId));
+
+                Stock stock = stockRepository.findByProductIdAndDeletedDatetimeIsNull(productId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product id: " + productId));
+
+                if (stock.getQuantity() < totalQuantity) {
                     throw new InsufficientStockException("Insufficient stock for product: " + productPrice.getProduct().getProductName() + ". Available: " + stock.getQuantity());
                 }
+            }
 
+            BigDecimal calculatedTotalAmount = BigDecimal.ZERO;
+            for (OrderDetailRequest detailReq : request.getDetails()) {
+                ProductPrice productPrice = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(detailReq.getProductId()).get();
                 BigDecimal quantityPrice = productPrice.getPrice().multiply(new BigDecimal(detailReq.getQuantity()));
                 calculatedTotalAmount = calculatedTotalAmount.add(quantityPrice);
             }
@@ -111,9 +124,7 @@ public class OrderService implements IOrderService {
             List<OrderDetailResponse> savedDetailsResponse = new ArrayList<>();
 
             for (OrderDetailRequest detailReq : request.getDetails()) {
-                Product product = productRepository.findByIdAndDeletedDatetimeIsNull(detailReq.getProductId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + detailReq.getProductId()));
-
+                Product product = productRepository.findByIdAndDeletedDatetimeIsNull(detailReq.getProductId()).get();
                 ProductPrice productPrice = productPriceRepository.findByProductIdAndIsActiveTrueAndDeletedDatetimeIsNull(detailReq.getProductId()).get();
 
                 OrderDetail orderDetail = new OrderDetail();
@@ -186,6 +197,27 @@ public class OrderService implements IOrderService {
             SystemLookup newStatus = systemLookupRepository.findByLookupGroupAndLookupKeyAndDeletedDatetimeIsNullAndIsActiveTrue(
                             "ORDER_STATUS", newStatusKey.toUpperCase())
                     .orElseThrow(() -> new ResourceNotFoundException("Order status lookup not found: " + newStatusKey));
+
+            if (order.getStatus().getLookupKey().equalsIgnoreCase("CANCELLED")
+                    && !newStatus.getLookupKey().equalsIgnoreCase("CANCELLED")) {
+
+                List<OrderDetail> details = orderDetailRepository.findByOrderIdAndDeletedDatetimeIsNull(order.getId());
+
+                for (OrderDetail detail : details) {
+                    Stock stock = stockRepository.findByProductIdAndDeletedDatetimeIsNull(detail.getProduct().getId())
+                            .orElseThrow(() -> new ResourceNotFoundException("Stock record not found for product id: " + detail.getProduct().getId()));
+
+                    if (stock.getQuantity() < detail.getQuantity()) {
+                        throw new InsufficientStockException("Insufficient stock to restore order status. Product: " + detail.getProduct().getProductName() + ". Available: " + stock.getQuantity());
+                    }
+                }
+
+                for (OrderDetail detail : details) {
+                    Stock stock = stockRepository.findByProductIdAndDeletedDatetimeIsNull(detail.getProduct().getId()).get();
+                    stock.setQuantity(stock.getQuantity() - detail.getQuantity());
+                    stockRepository.save(stock);
+                }
+            }
 
             if (!order.getStatus().getLookupKey().equalsIgnoreCase("CANCELLED")
                     && newStatus.getLookupKey().equalsIgnoreCase("CANCELLED")) {

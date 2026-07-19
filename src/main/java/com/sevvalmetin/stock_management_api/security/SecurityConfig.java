@@ -32,13 +32,13 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        //Herkese Açık
                         .requestMatchers("/users/login", "/users/register").permitAll()
                         .requestMatchers(HttpMethod.GET, "/categories/all", "/categories/{id}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/products/all", "/products/{id}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/prices/active/{productId}").permitAll()
+                        //--------------------------------------------------------------------
 
-                        //ADMIN Özel
+                        //ADMIN
                         .requestMatchers("/buyings/**").hasRole("ADMIN")
                         .requestMatchers("/stocks/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/products/add").hasRole("ADMIN")
@@ -46,13 +46,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/products/delete/{id}").hasRole("ADMIN")
                         .requestMatchers("/prices/add", "/prices/update/{id}", "/prices/delete/{id}", "/prices/history/{productId}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/users/*/role").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/users/all").hasRole("ADMIN")
+                        //--------------------------------------------------------------------
 
-                        //Sadece ADMIN ekleme/güncelleme/silme
                         .requestMatchers(HttpMethod.POST, "/lookups/add").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/lookups/update/{id}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/lookups/delete/{id}").hasRole("ADMIN")
 
-                        //ADMIN ve CUSTOMER
+                        //--------------------------------------------------------------------
+
                         .requestMatchers("/addresses/**").authenticated()
                         .requestMatchers("/orders/**").authenticated()
                         .requestMatchers("/users/update/{id}", "/users/updatePassword/{id}", "/users/delete/{id}").authenticated()

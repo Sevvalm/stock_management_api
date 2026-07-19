@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import java.util.List;
 
 @RestController
 @RequestMapping("/users")
@@ -54,5 +56,10 @@ public class UserController {
     @PutMapping("/{id}/role")
     public UserResponse updateUserRole(@PathVariable Long id, @RequestParam String roleKey) {
         return userService.updateUserRole(id, roleKey);
+    }
+
+    @GetMapping("/all")
+    public List<UserResponse> getAllUsers() {
+        return userService.getAllUsers();
     }
 }

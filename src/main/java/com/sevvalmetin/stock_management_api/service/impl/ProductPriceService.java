@@ -33,10 +33,12 @@ public class ProductPriceService implements IProductPriceService {
             Product product = productRepository.findByIdAndDeletedDatetimeIsNull(request.getProductId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + request.getProductId()));
 
-            List<ProductPrice> activePrices = productPriceRepository.findByProductIdAndIsActiveTrue(request.getProductId());
+            List<ProductPrice> activePrices = productPriceRepository.findByProductIdAndDeletedDatetimeIsNull(request.getProductId());
             for (ProductPrice oldPrice : activePrices) {
-                oldPrice.setIsActive(false);
-                productPriceRepository.save(oldPrice);
+                if (oldPrice.getIsActive()) {
+                    oldPrice.setIsActive(false);
+                    productPriceRepository.save(oldPrice);
+                }
             }
 
             ProductPrice productPrice = new ProductPrice();
