@@ -47,6 +47,7 @@ public class StockService implements IStockService {
             response.setId(savedStock.getId());
             response.setProductId(savedStock.getProduct().getId());
             response.setProductName(savedStock.getProduct().getProductName());
+            response.setCategoryName(savedStock.getProduct().getCategory().getCategoryName());
             response.setQuantity(savedStock.getQuantity());
 
             return response;
@@ -73,6 +74,7 @@ public class StockService implements IStockService {
             response.setId(updatedStock.getId());
             response.setProductId(updatedStock.getProduct().getId());
             response.setProductName(updatedStock.getProduct().getProductName());
+            response.setCategoryName(updatedStock.getProduct().getCategory().getCategoryName());
             response.setQuantity(updatedStock.getQuantity());
 
             return response;
@@ -94,6 +96,7 @@ public class StockService implements IStockService {
             stockResponse.setId(stock.getId());
             stockResponse.setProductId(stock.getProduct().getId());
             stockResponse.setProductName(stock.getProduct().getProductName());
+            stockResponse.setCategoryName(stock.getProduct().getCategory().getCategoryName());
             stockResponse.setQuantity(stock.getQuantity());
 
             return stockResponse;
@@ -116,6 +119,7 @@ public class StockService implements IStockService {
                 response.setId(stock.getId());
                 response.setProductId(stock.getProduct().getId());
                 response.setProductName(stock.getProduct().getProductName());
+                response.setCategoryName(stock.getProduct().getCategory().getCategoryName());
                 response.setQuantity(stock.getQuantity());
                 responseList.add(response);
             }
